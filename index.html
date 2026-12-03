@@ -247,18 +247,25 @@ code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--fill
         <li><b>Crea el script.</b> Copia el código, abre Scriptable, toca <b>+</b>, pégalo y llámalo <code>Been</code>. <span id="codeNote">Conecta antes la sincronización: el código ya lleva dentro la dirección de tus datos.</span><br>
           <button class="btn" id="copyCode" type="button">Copiar código del widget</button><span class="ok" id="okCode"></span></li>
         <li><b>Añade el widget.</b> Mantén pulsada la pantalla de inicio → <b>+</b> → Scriptable → elige tamaño → toca el widget y en <b>Script</b> elige <code>Been</code>.</li>
+        <li><b>Elige la zona</b> (opcional). En el mismo sitio, en <b>Parameter</b>, escribe <code>Europa</code>, <code>Asia</code>, <code>África</code>, <code>América del Norte</code>, <code>América del Sur</code>, <code>América</code>, <code>Oceanía</code>, <code>Mundo</code> o un país donde tengas ciudades, como <code>España</code>. Vacío: el continente donde tienes más ciudades. Puedes poner varios widgets, cada uno con su zona.</li>
       </ol>
       <div class="foot">Con la sincronización conectada, el widget se actualiza solo (iOS lo refresca cada 15–30 minutos; ejecutar <code>Been</code> lo fuerza). Sin conexión a GitHub aún puedes <button id="copyData" type="button" style="color:var(--accent);font-weight:600;font-size:13px">copiar los datos a mano</button> y ejecutar <code>Been</code>.<span class="ok" id="okData"></span></div>
       <div class="foot">Para tener esta app en la pantalla de inicio: en Safari, Compartir → Añadir a pantalla de inicio.</div>
     </div>
   </div>
 </section>
-<textarea id="code" readonly>// Mi mundo — widget estilo Been para Scriptable
+<textarea id="code" readonly>// Mi mundo — widget para Scriptable
 // 1) En la app, conecta la sincronización con GitHub y toca «Copiar código del widget».
 // 2) Pega este script en Scriptable y llámalo "Been".
 // 3) Añade un widget de Scriptable a la pantalla de inicio y elige "Been".
-// El widget lee tus datos del Gist cada vez que iOS lo refresca. Sin red, usa la última copia.
-// (También se puede poner el id del Gist en el campo «Parameter» del widget.)
+//
+// El mapa es una foto de satélite de la NASA vista desde arriba: la Tierra de día (Blue Marble)
+// en modo claro y las luces de las ciudades de noche (Black Marble) en modo oscuro.
+//
+// ZONA DEL MAPA: mantén pulsado el widget → Editar widget → «Parameter» y escribe una de:
+//   Europa · Asia · África · América del Norte · América del Sur · América · Oceanía · Mundo
+//   o el nombre de un país donde tengas ciudades (España, Perú…). Vacío = el continente con más ciudades.
+// (En «Parameter» también puede ir el id del Gist, separado por una coma.)
 
 const GIST_ID = "";
 const GFILE = "mi-mundo.json";
@@ -266,12 +273,14 @@ const GFILE = "mi-mundo.json";
 const fm = FileManager.local();
 const DIR = fm.documentsDirectory();
 const DATA = fm.joinPath(DIR, "been-data.json");
-const GEO = fm.joinPath(DIR, "been-world-110m.json");
+const GEO = fm.joinPath(DIR, "been-world-50m.json");
+const TILES = fm.joinPath(DIR, "been-tiles");
 const TOTAL = 195;
 const dark = Device.isUsingDarkAppearance();
+const LAYER = dark ? "VIIRS_CityLights_2012" : "BlueMarble_NextGeneration";
 const C = dark
-  ? { bg: "#1c1c1e", land: "#2c3036", visited: "#4aa8de", ink: "#ffffff", sub: "#8e8e93", accent: "#5cc0f5" }
-  : { bg: "#ffffff", land: "#e8eef3", visited: "#7cc8f2", ink: "#000000", sub: "#8a8a8e", accent: "#1a8fd6" };
+  ? { sea: "#05070d", land: "#141821", visited: "#5cc0f5", border: "#ffffff" }
+  : { sea: "#0b2a4a", land: "#3d5a3a", visited: "#7cc8f2", border: "#ffffff" };
 // letra redondeada, como la app (SF Pro Rounded)
 const F = {
   heavy: (s) =&gt; Font.heavyRoundedSystemFont(s),
@@ -279,24 +288,68 @@ const F = {
   semi: (s) =&gt; Font.semiboldRoundedSystemFont(s),
   med: (s) =&gt; Font.mediumRoundedSystemFont(s),
 };
-const col = (h) =&gt; new Color(h);
+const col = (h, a = 1) =&gt; new Color(h, a);
 
+/* ---------------- parámetro: zona del mapa y (opcional) id del Gist ---------------- */
+const norm = (s) =&gt; String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const PARAM = String(args.widgetParameter || "").split(/[,;]/).map((s) =&gt; s.trim()).filter(Boolean);
+const PARAM_ID = PARAM.find((s) =&gt; /^[0-9a-f]{20,40}$/i.test(s));
+const PARAM_ZONE = PARAM.find((s) =&gt; s !== PARAM_ID) || "";
+
+// [nombre, lon0, lat0, lon1, lat1]
+const REGIONS = {
+  EU: ["Europa", -11, 34, 34, 66],
+  AS: ["Asia", 58, -9, 150, 56],
+  AF: ["África", -19, -36, 52, 38],
+  NA: ["América del Norte", -128, 8, -56, 60],
+  SA: ["América del Sur", -82, -56, -34, 13],
+  AM: ["América", -130, -56, -34, 62],
+  OC: ["Oceanía", 110, -48, 180, 0],
+  WW: ["Mundo", -168, -56, 192, 76],
+};
+const ALIASES = {
+  europa: "EU", europe: "EU", asia: "AS", africa: "AF", oceania: "OC", australia: "OC", mundo: "WW", world: "WW", tierra: "WW",
+  "america del norte": "NA", norteamerica: "NA", "norte america": "NA", "america": "AM", "las americas": "AM",
+  "america del sur": "SA", sudamerica: "SA", suramerica: "SA", latinoamerica: "SA", "centroamerica": "NA",
+};
+
+function pickRegion(data) {
+  const z = norm(PARAM_ZONE);
+  if (z &amp;&amp; ALIASES[z]) return REGIONS[ALIASES[z]];
+  const cs = data ? data.c : [];
+  // ¿un país? (por nombre o por código ISO: «España», «Peru», «ES»)
+  if (z) {
+    const mine = cs.filter((c) =&gt; norm(c[5]) === z || norm(c[3]) === z);
+    if (mine.length) {
+      const lo = mine.map((c) =&gt; c[2]), la = mine.map((c) =&gt; c[1]);
+      let x0 = Math.min(...lo), x1 = Math.max(...lo), y0 = Math.min(...la), y1 = Math.max(...la);
+      const pad = Math.max(3, (x1 - x0) * 0.25, (y1 - y0) * 0.25);
+      return [mine[0][5] || mine[0][3], x0 - pad, y0 - pad, x1 + pad, y1 + pad, "exacto"];
+    }
+  }
+  // automático: el continente con más ciudades
+  const count = {};
+  for (const c of cs) {
+    const k = c[7] || Object.keys(REGIONS).find((r) =&gt; r !== "WW" &amp;&amp; r !== "AM" &amp;&amp; inBox(c, REGIONS[r])) || "WW";
+    count[k] = (count[k] || 0) + 1;
+  }
+  const best = Object.keys(count).sort((a, b) =&gt; count[b] - count[a])[0];
+  return REGIONS[best] || REGIONS.WW;
+}
+const inBox = (c, r) =&gt; c[2] &gt;= r[1] &amp;&amp; c[2] &lt;= r[3] &amp;&amp; c[1] &gt;= r[2] &amp;&amp; c[1] &lt;= r[4];
+
+/* ---------------- datos ---------------- */
 function importClipboard() {
   const t = Pasteboard.paste();
-  if (t &amp;&amp; t.startsWith("BEEN1:")) {
-    return JSON.parse(t.slice(6));
-  }
+  if (t &amp;&amp; t.startsWith("BEEN1:")) return JSON.parse(t.slice(6));
   return null;
 }
-
 function loadData() {
   return fm.fileExists(DATA) ? JSON.parse(fm.readString(DATA)) : null;
 }
-
 // Lee los datos del Gist que escribe la app. Si falla (sin red), devuelve null y se usa la copia.
 async function loadRemote() {
-  const param = (args.widgetParameter || "").trim();
-  const id = /^[0-9a-f]{20,40}$/i.test(param) ? param : GIST_ID;
+  const id = PARAM_ID || GIST_ID;
   if (!id) return null;
   try {
     const r = new Request(`https://api.github.com/gists/${id}`);
@@ -314,10 +367,9 @@ async function loadRemote() {
     return null;
   }
 }
-
 async function loadGeo() {
   if (fm.fileExists(GEO)) return JSON.parse(fm.readString(GEO));
-  const r = new Request("https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json");
+  const r = new Request("https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json");
   const j = await r.loadJSON();
   fm.writeString(GEO, JSON.stringify(j));
   return j;
@@ -338,6 +390,7 @@ function decode(topo) {
   };
   const out = [];
   for (const g of topo.objects.countries.geometries) {
+    if (g.id === "010") continue; // fuera la Antártida
     const polys = g.type === "Polygon" ? [g.arcs] : g.type === "MultiPolygon" ? g.arcs : [];
     const id = parseInt(g.id, 10), rules = SPLIT[id], byId = {};
     for (const p of polys) {
@@ -363,7 +416,6 @@ function decode(topo) {
   }
   return out;
 }
-
 function clipRing(r, lat, keepNorth) {
   const inside = (p) =&gt; (keepNorth ? p[1] &gt;= lat : p[1] &lt;= lat), out = [];
   for (let i = 0; i &lt; r.length; i++) {
@@ -373,7 +425,6 @@ function clipRing(r, lat, keepNorth) {
   }
   return out.length &gt; 2 ? out : null;
 }
-
 // Territorios de ultramar que el mapa trae pegados a su país; se separan para no pintarlos
 // al visitar el país (y viceversa). [id nuevo, lon0, lat0, lon1, lat1] — igual que en la app.
 const SPLIT = {
@@ -383,154 +434,213 @@ const SPLIT = {
   554: [[772, -173, -10, -171, -8]],
 };
 
-function drawMap(W, H, countries, data) {
-  const LO0 = -170, LO1 = 190, LA0 = 83, LA1 = -57;
+/* ---------------- foto de satélite (teselas de la NASA, Web Mercator) ---------------- */
+const MX = (lon) =&gt; (lon + 180) / 360;
+const MY = (lat) =&gt; { const l = Math.max(-85, Math.min(85, lat)) * Math.PI / 180; return (1 - Math.log(Math.tan(Math.PI / 4 + l / 2)) / Math.PI) / 2; };
+
+async function tile(z, x, y) {
+  if (!fm.fileExists(TILES)) fm.createDirectory(TILES, true);
+  const f = fm.joinPath(TILES, `${LAYER}-${z}-${x}-${y}.jpg`);
+  if (fm.fileExists(f)) return fm.readImage(f); // las fotos no cambian: se guardan para siempre
+  const r = new Request(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${LAYER}/default/default/GoogleMapsCompatible_Level8/${z}/${y}/${x}.jpeg`);
+  r.timeoutInterval = 15;
+  const img = await r.loadImage();
+  fm.writeImage(f, img);
+  return img;
+}
+
+// Dibuja la zona [lon0, lat0, lon1, lat1] llenando W×H puntos, como vista desde una nave.
+// La zona se encuadra en la parte de arriba (1 - textZone del alto); abajo el mapa sigue, bajo el texto.
+async function drawMap(W, H, region, countries, data, fade, textZone) {
   const dc = new DrawContext();
   dc.size = new Size(W, H);
-  dc.opaque = false;
+  dc.opaque = true;
   dc.respectScreenScale = true;
-  const s = Math.min(W / (LO1 - LO0), H / (LA0 - LA1));
-  const ox = (W - (LO1 - LO0) * s) / 2, oy = (H - (LA0 - LA1) * s) / 2;
-  const P = (lon, lat) =&gt; new Point(ox + (lon - LO0) * s, oy + (LA0 - lat) * s);
+  const scr = Device.screenScale();
+
+  // encuadre: tus ciudades dentro de la zona (con margen); si no hay ninguna, la zona entera
+  let [, lo0, la0, lo1, la1] = region;
+  const inside = (data ? data.c : []).filter((c) =&gt; inBox(c, region));
+  if (region[0] !== "Mundo" &amp;&amp; region[5] !== "exacto" &amp;&amp; inside.length) {
+    const los = inside.map((c) =&gt; c[2]), las = inside.map((c) =&gt; c[1]);
+    let a = Math.min(...los), b = Math.max(...los), c = Math.min(...las), d = Math.max(...las);
+    const padX = Math.max(4, (b - a) * 0.18), padY = Math.max(3, (d - c) * 0.18);
+    lo0 = Math.max(region[1], a - padX); lo1 = Math.min(region[3], b + padX);
+    la0 = Math.max(region[2], c - padY); la1 = Math.min(region[4], d + padY);
+  }
+  const x0 = MX(lo0), x1 = MX(lo1), y0 = MY(la1), y1 = MY(la0);
+  const top0 = H * 0.12, hv = H * (1 - textZone * 0.75) - top0; // hueco libre para la zona
+  const s = Math.min(W * 0.96 / (x1 - x0), hv / (y1 - y0));
+  const left = (x0 + x1) / 2 - W / 2 / s, top = Math.max(0, Math.min(1 - H / s, (y0 + y1) / 2 - (top0 + hv / 2) / s));
+  const P = (lon, lat) =&gt; new Point((MX(lon) - left) * s, (MY(lat) - top) * s);
+  const cLon = ((left + W / 2 / s) * 360) - 180;
+
+  // 1) fondo por si falta alguna tesela
+  dc.setFillColor(col(C.sea));
+  dc.fillRect(new Rect(0, 0, W, H));
+
+  // 2) teselas de satélite (en paralelo; máximo zoom 6 y unas 40 teselas)
+  let z = Math.max(1, Math.min(6, Math.ceil(Math.log2((s * scr) / 256))));
+  while (z &gt; 1 &amp;&amp; Math.ceil(W / s * 2 ** z + 1) * Math.ceil(H / s * 2 ** z + 1) &gt; 40) z--;
+  const n = 2 ** z, ts = s / n;
+  const tx0 = Math.floor(left * n), tx1 = Math.floor((left + W / s) * n);
+  const ty0 = Math.max(0, Math.floor(top * n)), ty1 = Math.min(n - 1, Math.floor((top + H / s) * n));
+  const jobs = [];
+  for (let ty = ty0; ty &lt;= ty1; ty++) for (let tx = tx0; tx &lt;= tx1; tx++) {
+    const wx = ((tx % n) + n) % n;
+    jobs.push(tile(z, wx, ty).then((img) =&gt; ({ img, tx, ty }), () =&gt; null));
+  }
+  const tiles = (await Promise.all(jobs)).filter(Boolean);
+  for (const t of tiles) dc.drawImageInRect(t.img, new Rect((t.tx / n - left) * s - 0.3, (t.ty / n - top) * s - 0.3, ts + 0.6, ts + 0.6));
+  const ok = tiles.length &gt; 0;
+
+  // 3) países: sin satélite (sin red y sin copia) se pintan planos; con satélite, solo fronteras finas
   const visited = new Set((data ? data.v : []).map(Number));
-  for (const c of countries) {
-    if (c.id === 10) continue; // fuera la Antártida
-    const path = new Path();
+  const ringPath = (r) =&gt; {
+    // pasa cada anillo al lado del mundo que se ve (antimeridiano)
+    const shift = (lon) =&gt; lon + 360 * Math.round((cLon - lon) / 360);
+    const base = shift(r[0][0]);
+    const p = new Path();
+    p.move(P(base, r[0][1]));
+    let prev = base;
+    for (let i = 1; i &lt; r.length; i++) {
+      let lon = r[i][0] + (base - r[0][0]);
+      while (lon - prev &gt; 180) lon -= 360;
+      while (prev - lon &gt; 180) lon += 360;
+      prev = lon;
+      p.addLine(P(lon, r[i][1]));
+    }
+    p.closeSubpath();
+    return p;
+  };
+  const lw = Math.max(0.5, Math.min(1.2, s / 1400));
+  // solo los anillos que caen en la vista (ahorra memoria y tiempo, que en los widgets van justos)
+  const vLat0 = Math.atan(Math.sinh(Math.PI * (1 - 2 * (top + H / s)))) * 180 / Math.PI - 2;
+  const vLat1 = Math.atan(Math.sinh(Math.PI * (1 - 2 * top))) * 180 / Math.PI + 2;
+  const vLon0 = left * 360 - 180 - 2, vLon1 = (left + W / s) * 360 - 180 + 2, world = vLon1 - vLon0 &gt; 300;
+  const visible = (r) =&gt; {
+    if (world) return true;
+    let a = 999, b = -999, c = 999, d = -999;
+    for (const q of r) { const lon = q[0] + 360 * Math.round((cLon - q[0]) / 360); if (lon &lt; a) a = lon; if (lon &gt; b) b = lon; if (q[1] &lt; c) c = q[1]; if (q[1] &gt; d) d = q[1]; }
+    return b - a &gt; 180 || (b &gt;= vLon0 &amp;&amp; a &lt;= vLon1 &amp;&amp; d &gt;= vLat0 &amp;&amp; c &lt;= vLat1);
+  };
+  for (const c0 of countries) {
+    const c = { id: c0.id, rings: c0.rings.filter((r) =&gt; r.length &gt;= 3 &amp;&amp; visible(r)) };
+    if (!c.rings.length) continue;
+    const isV = visited.has(c.id);
+    if (!ok || isV) {
+      for (const r of c.rings) {
+        if (r.length &lt; 3) continue;
+        dc.addPath(ringPath(r));
+        dc.setFillColor(isV ? col(C.visited, ok ? (dark ? 0.32 : 0.38) : 0.9) : col(C.land));
+        dc.fillPath();
+      }
+    }
     for (const r of c.rings) {
       if (r.length &lt; 3) continue;
-      // anillos que cruzan el antimeridiano (Rusia, Fiyi): pasa el lado oeste a &gt;180
-      const xs = r.map((p) =&gt; p[0]);
-      const wrap = Math.max(...xs) - Math.min(...xs) &gt; 180;
-      const all = !wrap &amp;&amp; Math.max(...xs) &lt; LO0;
-      const X = (lon) =&gt; (wrap &amp;&amp; lon &lt; 0) || all ? lon + 360 : lon;
-      path.move(P(X(r[0][0]), r[0][1]));
-      for (let i = 1; i &lt; r.length; i++) path.addLine(P(X(r[i][0]), r[i][1]));
-      path.closeSubpath();
+      dc.addPath(ringPath(r));
+      dc.setStrokeColor(isV ? col("#bfe7ff", 0.95) : col(C.border, dark ? 0.16 : 0.22));
+      dc.setLineWidth(isV ? lw * 1.4 : lw);
+      dc.strokePath();
     }
-    dc.addPath(path);
-    dc.setFillColor(col(visited.has(c.id) ? C.visited : C.land));
-    dc.fillPath();
   }
-  // puntitos rojos en cada ciudad
-  const h = Math.max(7, W / 40);
-  const all = (data ? data.c : []).map((c) =&gt; ({ p: P(c[2] &lt; LO0 ? c[2] + 360 : c[2], c[1]), w: c[6] || 0 }));
-  const r = Math.max(1.4, h * 0.16);
-  for (const o of all.filter((o) =&gt; !o.w)) {
-    dc.setFillColor(new Color("#ffffff"));
-    dc.fillEllipse(new Rect(o.p.x - r - 0.8, o.p.y - r - 0.8, (r + 0.8) * 2, (r + 0.8) * 2));
-    dc.setFillColor(new Color("#ff3b30"));
-    dc.fillEllipse(new Rect(o.p.x - r, o.p.y - r, r * 2, r * 2));
+
+  // 4) bruma de atmósfera arriba y oscurecido abajo para que se lea el texto (franjas = degradado)
+  // franjas de un píxel real exacto: sin solapes, así no salen rayas
+  const px = (v) =&gt; Math.round(v * scr) / scr;
+  const gradient = (y0, y1, hex, alphaAt) =&gt; {
+    const n = Math.max(1, Math.round((y1 - y0) * scr));
+    for (let i = 0; i &lt; n; i++) {
+      const a = px(y0 + ((y1 - y0) * i) / n), b = px(y0 + ((y1 - y0) * (i + 1)) / n);
+      if (b &lt;= a) continue;
+      dc.setFillColor(col(hex, alphaAt((i + 0.5) / n)));
+      dc.fillRect(new Rect(0, a, W, b - a));
+    }
+  };
+  gradient(0, H * 0.22, dark ? "#0a1830" : "#bfe3ff", (t) =&gt; 0.22 * (1 - t) * (1 - t));
+  gradient(H * (1 - fade), H, "#000000", (t) =&gt; 0.66 * t * t);
+
+  // 5) puntitos rojos en cada ciudad
+  const R = Math.max(1.9, Math.min(3.2, s / 900));
+  const pts = (data ? data.c : []).map((c) =&gt; ({ p: P(c[2] + 360 * Math.round((cLon - c[2]) / 360), c[1]), w: c[6] || 0 }))
+    .filter((o) =&gt; o.p.x &gt; -10 &amp;&amp; o.p.x &lt; W + 10 &amp;&amp; o.p.y &gt; -10 &amp;&amp; o.p.y &lt; H + 10);
+  for (const o of pts.filter((o) =&gt; !o.w)) {
+    dc.setFillColor(col("#000000", 0.35));
+    dc.fillEllipse(new Rect(o.p.x - R - 0.6, o.p.y - R + 0.4, (R + 0.9) * 2, (R + 0.9) * 2));
+    dc.setFillColor(col("#ffffff"));
+    dc.fillEllipse(new Rect(o.p.x - R - 0.9, o.p.y - R - 0.9, (R + 0.9) * 2, (R + 0.9) * 2));
+    dc.setFillColor(col("#ff3b30"));
+    dc.fillEllipse(new Rect(o.p.x - R, o.p.y - R, R * 2, R * 2));
   }
-  // maravillas del mundo: estrella ⭐ centrada en el sitio
-  for (const o of all.filter((o) =&gt; o.w)) {
-    const R = h * 0.5, ri = R * 0.45, st = new Path(), pts = [];
+  // maravillas: estrella dorada
+  for (const o of pts.filter((o) =&gt; o.w)) {
+    const Rs = R * 2.6, ri = Rs * 0.45, st = new Path(), ps = [];
     for (let i = 0; i &lt; 10; i++) {
-      const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? ri : R;
-      pts.push(new Point(o.p.x + rr * Math.cos(a), o.p.y + rr * Math.sin(a)));
+      const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? ri : Rs;
+      ps.push(new Point(o.p.x + rr * Math.cos(a), o.p.y + rr * Math.sin(a)));
     }
-    st.addLines(pts);
-    st.closeSubpath();
-    dc.addPath(st);
-    dc.setFillColor(new Color("#ffc400"));
-    dc.fillPath();
-    dc.addPath(st);
-    dc.setStrokeColor(new Color("#ffffff"));
-    dc.setLineWidth(Math.max(0.6, h * 0.05));
-    dc.strokePath();
+    st.addLines(ps); st.closeSubpath();
+    dc.addPath(st); dc.setStrokeColor(col("#ffffff")); dc.setLineWidth(1.6); dc.strokePath();
+    dc.addPath(st); dc.setFillColor(col("#ffc400")); dc.fillPath();
   }
   return dc.getImage();
 }
 
-function stat(stack, value, label, size) {
-  const s = stack.addStack();
-  s.layoutVertically();
-  const v = s.addText(String(value));
-  v.font = F.heavy(size);
-  v.textColor = col(C.ink);
-  v.minimumScaleFactor = 0.6;
-  const l = s.addText(label);
-  l.font = F.med(Math.max(10, size * 0.42));
-  l.textColor = col(C.sub);
-  l.lineLimit = 1;
+/* ---------------- widget ---------------- */
+function label(stack, text, font, alpha = 1) {
+  const t = stack.addText(String(text));
+  t.font = font;
+  t.textColor = col("#ffffff", alpha);
+  t.shadowColor = col("#000000", 0.55);
+  t.shadowRadius = 3;
+  t.shadowOffset = new Point(0, 1);
+  t.lineLimit = 1;
+  t.minimumScaleFactor = 0.6;
+  return t;
 }
+// tamaños aproximados en puntos (el fondo se ajusta solo al tamaño real del widget)
+const SIZES = { small: [170, 170], medium: [364, 170], large: [364, 382], extraLarge: [766, 382] };
 
 async function build(family, data) {
   const w = new ListWidget();
-  w.backgroundColor = col(C.bg);
   w.url = "scriptable:///run/Been";
   w.refreshAfterDate = new Date(Date.now() + 20 * 60 * 1000); // pedir a iOS refrescar en ~20 min
+  w.backgroundColor = col(C.sea);
+
   if (!data || !data.c.length) {
     w.setPadding(14, 14, 14, 14);
-    const t = w.addText("Mi mundo");
-    t.font = F.heavy(18);
-    t.textColor = col(C.ink);
+    label(w, "Mi mundo", F.heavy(18));
     w.addSpacer(6);
-    const s = w.addText(GIST_ID ? "No pude leer tus datos. Revisa la conexión." : "Abre Mi mundo, conecta la sincronización y copia otra vez el código del widget.");
-    s.font = F.med(12);
-    s.textColor = col(C.sub);
+    const t = label(w, GIST_ID || PARAM_ID ? "No pude leer tus datos. Revisa la conexión." : "Abre Mi mundo, conecta la sincronización y copia otra vez el código del widget.", F.med(12), 0.85);
+    t.lineLimit = 4;
     return w;
   }
+
+  const region = pickRegion(data);
+  const [W, H] = SIZES[family] || SIZES.medium;
+  const large = family === "large" || family === "extraLarge";
   let countries = [];
-  try { countries = decode(await loadGeo()); } catch (e) { /* sin red: solo números */ }
-  const n = data.n, pct = Math.round((n / TOTAL) * 100), cities = data.c.length;
+  try { countries = decode(await loadGeo()); } catch (e) { /* sin red y sin copia: solo satélite y puntos */ }
+  // abajo solo hace falta sitio para el % (y en el grande, las últimas ciudades)
+  const zone = large ? 0.26 : 0.1;
+  try { w.backgroundImage = await drawMap(W, H, region, countries, data, large ? 0.4 : 0.22, zone); } catch (e) {}
 
-  if (family === "small") {
-    w.setPadding(12, 12, 12, 12);
-    if (countries.length) {
-      const img = w.addImage(drawMap(260, 104, countries, data));
-      img.imageSize = new Size(130, 52);
-      img.centerAlignImage();
-      w.addSpacer();
-    }
-    const big = w.addText(`${n}`);
-    big.font = F.heavy(34);
-    big.textColor = col(C.ink);
-    const l = w.addText(`países · ${pct}% del mundo`);
-    l.font = F.med(11);
-    l.textColor = col(C.sub);
-    const l2 = w.addText(`${cities} ciudades`);
-    l2.font = F.med(11);
-    l2.textColor = col(C.accent);
-    return w;
-  }
-
-  const large = family === "large";
+  const pct = Math.round((data.n / TOTAL) * 100);
   w.setPadding(12, 14, 12, 14);
-  if (countries.length) {
-    const img = w.addImage(drawMap(640, large ? 260 : 224, countries, data));
-    img.imageSize = new Size(320, large ? 130 : 112);
-    img.centerAlignImage();
-  }
+  label(w, region[0].toUpperCase(), F.bold(family === "small" ? 10 : 11), 0.85);
   w.addSpacer();
-  const row = w.addStack();
-  row.centerAlignContent();
-  stat(row, n, "países", large ? 28 : 22);
-  row.addSpacer();
-  stat(row, `${pct}%`, "del mundo", large ? 28 : 22);
-  row.addSpacer();
-  stat(row, cities, "ciudades", large ? 28 : 22);
-  row.addSpacer();
-  stat(row, data.k, "continentes", large ? 28 : 22);
-
+  const bottom = w.addStack();
+  bottom.bottomAlignContent();
   if (large) {
-    const nw = new Set(data.c.filter((c) =&gt; c[6] === 1).map((c) =&gt; c[0])).size;
-    w.addSpacer(8);
-    const wt = w.addText(`⭐ ${nw} de 7 maravillas del mundo`);
-    wt.font = F.semi(13);
-    wt.textColor = col(C.ink);
-    w.addSpacer(8);
-    const h = w.addText("Últimas ciudades");
-    h.font = F.semi(12);
-    h.textColor = col(C.sub);
-    w.addSpacer(3);
-    const last = data.c.slice().sort((a, b) =&gt; (b[4] || 0) - (a[4] || 0)).slice(0, 4);
-    for (const c of last) {
-      const t = w.addText(`${c[0]} · ${c[5] || c[3]}`);
-      t.font = F.med(14);
-      t.textColor = col(C.ink);
-      t.lineLimit = 1;
-    }
+    const list = bottom.addStack();
+    list.layoutVertically();
+    label(list, "Últimas ciudades", F.semi(11), 0.75);
+    const last = data.c.slice().sort((a, b) =&gt; (b[4] || 0) - (a[4] || 0)).slice(0, 3);
+    for (const c of last) label(list, `${c[0]} · ${c[5] || c[3]}`, F.semi(13));
   }
+  bottom.addSpacer();
+  // el % del mundo, pequeño, en la esquina
+  label(bottom, `${pct}%`, F.heavy(family === "small" ? 14 : 15), 0.95);
   return w;
 }
 
@@ -543,7 +653,6 @@ if (!config.runsInWidget) {
   if (imported &amp;&amp; (!data || (imported.u || 0) &gt; (data.u || 0))) {
     fm.writeString(DATA, JSON.stringify(imported));
     data = imported;
-    try { await loadGeo(); } catch (e) {}
     const a = new Alert();
     a.title = "Datos actualizados";
     a.message = `${imported.c.length} ciudades en ${imported.n} países. El widget se refrescará solo en unos minutos.`;
@@ -1052,7 +1161,7 @@ function widgetPayload() {
   const all = [...new Set(cities.map((c) => c.cc))];
   const conts = new Set(all.map((cc) => (CO[cc] || [])[1]).filter(Boolean));
   // v: todos los que se pintan (incluidos territorios); n: solo países soberanos
-  return {c: cities.map((c) => { const w = wonderOf(c); return [c.n, c.la, c.lo, c.cc, c.t, cname(c.cc), w ? w[4] : 0]; }), v: all.map((cc) => CO[cc] && CO[cc][0]).filter(Boolean), n: all.filter((cc) => !(cc in TERR)).length, k: conts.size, u: updated || Date.now()};
+  return {c: cities.map((c) => { const w = wonderOf(c); return [c.n, c.la, c.lo, c.cc, c.t, cname(c.cc), w ? w[4] : 0, (CO[c.cc] || [])[1] || ""]; }), v: all.map((cc) => CO[cc] && CO[cc][0]).filter(Boolean), n: all.filter((cc) => !(cc in TERR)).length, k: conts.size, u: updated || Date.now()};
 }
 // el código del widget lleva dentro el id del Gist, así no hay que configurar nada en Scriptable
 $("copyCode").onclick = () => copy($("code").value.replace(/const GIST_ID = ".*?";/, `const GIST_ID = "${gist ? gist.id : ""}";`), "okCode", gist ? "Copiado ✓" : "Copiado ✓ (sin sincronización)");
