@@ -1,7 +1,7 @@
 {
-  "name": "Mi mundo",
-  "short_name": "Mi mundo",
-  "description": "Los países y ciudades donde he estado.",
+  "name": "WhereNow?",
+  "short_name": "WhereNow?",
+  "description": "Los países y ciudades donde has estado, en un mapa y en un widget.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",

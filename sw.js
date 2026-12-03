@@ -1,7 +1,7 @@
 // Service worker de Mi mundo: la app abre sin conexión.
 // Archivos propios: red primero (para ver cambios), caché si no hay red.
 // Librerías y fuentes de CDN: caché primero. Teselas del mapa: las gestiona el navegador.
-const V = "mi-mundo-v5";
+const V = "mi-mundo-v6";
 const SHELL = ["./", "index.html", "countries-50m.json", "cities.json", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });

@@ -3,20 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<title>Mi mundo</title>
-<meta name="description" content="Los países y ciudades donde he estado.">
+<title>WhereNow?</title>
+<meta name="description" content="Los países y ciudades donde has estado, en un mapa y en un widget.">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Mi mundo">
+<meta name="apple-mobile-web-app-title" content="WhereNow?">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
 <link rel="preconnect" href="https://gibs.earthdata.nasa.gov" crossorigin>
-<link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <!-- Nunito solo se descarga si el sistema no tiene SF Pro Rounded (ui-rounded) -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap">
@@ -178,14 +177,15 @@ code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--fill
   <button id="fit" type="button" aria-label="Ver mis ciudades" title="Ver mis ciudades"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.7 3.3a1 1 0 0 0-1.1-.2l-16 7a1 1 0 0 0 .1 1.9l6.6 2 2 6.6a1 1 0 0 0 1.9.1l7-16a1 1 0 0 0-.5-1.4Z"/></svg></button>
   <button id="world" type="button" aria-label="Ver el mundo entero" title="Ver el mundo entero"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9S14.6 18.4 12 21M12 3C9.4 5.6 8.2 8.6 8.2 12s1.2 6.4 3.8 9"/></svg></button>
   <button id="proj" type="button" aria-label="Cambiar entre globo y mapa plano" title="Globo / plano"><span id="projTxt" style="font-weight:800;font-size:14px">2D</span></button>
+  <button id="daynight" type="button" aria-label="Cambiar el mapa entre día y noche" title="Día / noche"><svg id="dnSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg id="dnMoon" viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1Z"/></svg></button>
 </div>
 <div id="pinbar" class="glass"><span id="pintxt">Toca el mapa donde está la ciudad</span><button id="pincancel" type="button">Cancelar</button></div>
 <div id="toast" class="glass" role="status"><span id="toastTxt"></span><button id="undo" type="button">Deshacer</button></div>
 
-<section id="sheet" aria-label="Mi mundo">
+<section id="sheet" aria-label="WhereNow?">
   <div class="handle" id="handle">
     <div class="grab"></div>
-    <div class="head"><h1>Mi mundo</h1><span id="sync">Cargando…</span></div>
+    <div class="head"><h1>WhereNow?</h1><span id="sync">Cargando…</span></div>
     <div class="searchrow">
       <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg>
         <input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Añadir ciudad" aria-label="Buscar ciudad">
@@ -219,7 +219,7 @@ code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--fill
           Tus ciudades se guardan en un <b style="color:var(--label)">Gist secreto</b> de tu cuenta de GitHub. Así el widget se actualiza solo y la app tiene los mismos datos en el iPhone y en el ordenador.
         </div>
         <ol class="steps" style="margin:0;padding:0">
-          <li><b>Crea un token</b> en GitHub con el permiso <code>gist</code> (nada más).<br><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Mi%20mundo" target="_blank" rel="noopener">Crear token en GitHub</a></li>
+          <li><b>Crea un token</b> en GitHub con el permiso <code>gist</code> (nada más).<br><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=WhereNow%3F" target="_blank" rel="noopener">Crear token en GitHub</a></li>
           <li><b>Pégalo aquí.</b> Se queda guardado solo en este dispositivo.
             <!-- campo de texto enmascarado (no type=password): así el navegador no lo rellena con una contraseña guardada -->
             <input id="tok" class="field secret" type="text" name="gh-token-mi-mundo" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" placeholder="ghp_… o github_pat_…" aria-label="Token de GitHub">
@@ -246,20 +246,23 @@ code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--fill
       <h2 class="sec">Widget para el iPhone</h2>
       <ol class="card steps">
         <li><b>Instala Scriptable</b> (gratis). <a href="https://apps.apple.com/app/scriptable/id1405459188">Abrir en el App Store</a></li>
-        <li><b>Crea el script.</b> Copia el código, abre Scriptable, toca <b>+</b>, pégalo y llámalo <code>Been</code>. <span id="codeNote">Conecta antes la sincronización: el código ya lleva dentro la dirección de tus datos.</span><br>
+        <li><b>Crea el script.</b> Copia el código, abre Scriptable, toca <b>+</b>, pégalo y llámalo <code>WhereNow</code> (vale cualquier nombre). <span id="codeNote">Conecta antes la sincronización: el código ya lleva dentro la dirección de tus datos.</span><br>
           <button class="btn" id="copyCode" type="button">Copiar código del widget</button><span class="ok" id="okCode"></span></li>
-        <li><b>Añade el widget.</b> Mantén pulsada la pantalla de inicio → <b>+</b> → Scriptable → elige tamaño → toca el widget y en <b>Script</b> elige <code>Been</code>.</li>
+        <li><b>Añade el widget.</b> Mantén pulsada la pantalla de inicio → <b>+</b> → Scriptable → elige tamaño → toca el widget y en <b>Script</b> elige <code>WhereNow</code>.</li>
         <li><b>Elige la zona</b> (opcional). En el mismo sitio, en <b>Parameter</b>, escribe <code>Europa</code>, <code>Asia</code>, <code>África</code>, <code>América del Norte</code>, <code>América del Sur</code>, <code>América</code>, <code>Oceanía</code>, <code>Mundo</code> o un país donde tengas ciudades, como <code>España</code>. Vacío: el continente donde tienes más ciudades. Puedes poner varios widgets, cada uno con su zona.</li>
       </ol>
-      <div class="foot">Con la sincronización conectada, el widget se actualiza solo (iOS lo refresca cada 15–30 minutos; ejecutar <code>Been</code> lo fuerza). Sin conexión a GitHub aún puedes <button id="copyData" type="button" style="color:var(--accent);font-weight:600;font-size:13px">copiar los datos a mano</button> y ejecutar <code>Been</code>.<span class="ok" id="okData"></span></div>
+      <div class="foot">Con la sincronización conectada, el widget se actualiza solo (iOS lo refresca cada 15–30 minutos; ejecutar el script en Scriptable lo fuerza). Sin conexión a GitHub aún puedes <button id="copyData" type="button" style="color:var(--accent);font-weight:600;font-size:13px">copiar los datos a mano</button> y ejecutar el script.<span class="ok" id="okData"></span></div>
       <div class="foot">Para tener esta app en la pantalla de inicio: en Safari, Compartir → Añadir a pantalla de inicio.</div>
+
+      <h2 class="sec">Créditos</h2>
+      <div class="foot" id="credits">Datos de ciudades: <a href="https://www.geonames.org/" target="_blank" rel="noopener" style="color:inherit">GeoNames</a>, con licencia <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener" style="color:inherit">CC BY 4.0</a> (simplificados: solo ciudades de más de 15.000 habitantes). Fronteras: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener" style="color:inherit">Natural Earth</a> (dominio público) vía world-atlas. Mapa: © <a href="https://openfreemap.org" target="_blank" rel="noopener" style="color:inherit">OpenFreeMap</a>, © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener" style="color:inherit">OpenMapTiles</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">colaboradores de OpenStreetMap</a>. Imágenes de la Tierra: NASA EOSDIS GIBS.</div>
     </div>
   </div>
 </section>
-<textarea id="code" readonly>// Mi mundo — widget para Scriptable
+<textarea id="code" readonly>// WhereNow? — widget para Scriptable
 // 1) En la app, conecta la sincronización con GitHub y toca «Copiar código del widget».
-// 2) Pega este script en Scriptable y llámalo "Been".
-// 3) Añade un widget de Scriptable a la pantalla de inicio y elige "Been".
+// 2) Pega este script en Scriptable y ponle un nombre (por ejemplo "WhereNow").
+// 3) Añade un widget de Scriptable a la pantalla de inicio y elige ese script.
 //
 // El mapa es una foto de satélite de la NASA vista desde arriba: la Tierra de día (Blue Marble)
 // en modo claro y las luces de las ciudades de noche (Black Marble) en modo oscuro.
@@ -274,9 +277,16 @@ const GFILE = "mi-mundo.json";
 
 const fm = FileManager.local();
 const DIR = fm.documentsDirectory();
-const DATA = fm.joinPath(DIR, "been-data.json");
-const GEO = fm.joinPath(DIR, "been-world-50m.json");
-const TILES = fm.joinPath(DIR, "been-tiles");
+const DATA = fm.joinPath(DIR, "mm-data.json");
+const GEO = fm.joinPath(DIR, "mm-world-50m.json");
+const TILES = fm.joinPath(DIR, "mm-tiles");
+// Migración única desde los nombres de la primera versión (prefijo antiguo). Se puede borrar
+// cuando el widget se haya ejecutado una vez en cada dispositivo.
+const OLD_PREFIX = "been-";
+for (const f of [DATA, GEO, TILES]) {
+  const old = fm.joinPath(DIR, OLD_PREFIX + fm.fileName(f, true).slice(3));
+  if (!fm.fileExists(f) &amp;&amp; fm.fileExists(old)) fm.move(old, f);
+}
 const TOTAL = 195;
 const dark = Device.isUsingDarkAppearance();
 const LAYER = dark ? "VIIRS_CityLights_2012" : "BlueMarble_NextGeneration";
@@ -343,7 +353,7 @@ const inBox = (c, r) =&gt; c[2] &gt;= r[1] &amp;&amp; c[2] &lt;= r[3] &amp;&amp;
 /* ---------------- datos ---------------- */
 function importClipboard() {
   const t = Pasteboard.paste();
-  if (t &amp;&amp; t.startsWith("BEEN1:")) return JSON.parse(t.slice(6));
+  if (t &amp;&amp; t.startsWith("MM1:")) return JSON.parse(t.slice(4));
   return null;
 }
 function loadData() {
@@ -603,15 +613,15 @@ const SIZES = { small: [170, 170], medium: [364, 170], large: [364, 382], extraL
 
 async function build(family, data) {
   const w = new ListWidget();
-  w.url = "scriptable:///run/Been";
+  w.url = "scriptable:///run/" + encodeURIComponent(Script.name()); // funciona con cualquier nombre de script
   w.refreshAfterDate = new Date(Date.now() + 20 * 60 * 1000); // pedir a iOS refrescar en ~20 min
   w.backgroundColor = col(C.sea);
 
   if (!data || !data.c.length) {
     w.setPadding(14, 14, 14, 14);
-    label(w, "Mi mundo", F.heavy(18));
+    label(w, "WhereNow?", F.heavy(18));
     w.addSpacer(6);
-    const t = label(w, GIST_ID || PARAM_ID ? "No pude leer tus datos. Revisa la conexión." : "Abre Mi mundo, conecta la sincronización y copia otra vez el código del widget.", F.med(12), 0.85);
+    const t = label(w, GIST_ID || PARAM_ID ? "No pude leer tus datos. Revisa la conexión." : "Abre WhereNow?, conecta la sincronización y copia otra vez el código del widget.", F.med(12), 0.85);
     t.lineLimit = 4;
     return w;
   }
@@ -757,37 +767,48 @@ let cities = [];   // {n, la, lo, cc, t}
 
 /* ---------- almacenamiento ---------- */
 const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; };
-let updated = +LS("been-updated") || 0;
-function loadLocal() { try { const s = LS("been-cities"); if (s) { cities = JSON.parse(s) || []; return true; } } catch (e) {} return false; }
-function saveLocal() { LS("been-cities", JSON.stringify(cities)); LS("been-updated", String(updated)); }
+const KEY = {cities: "mm-cities", updated: "mm-updated", gist: "mm-gist", dirty: "mm-dirty"};
+/* Migración única desde las claves de la primera versión (prefijo antiguo). Se puede borrar
+   este bloque cuando todos los dispositivos hayan abierto la app una vez. */
+const OLD_PREFIX = "been-";
+for (const [k, key] of Object.entries(KEY)) { const old = LS(OLD_PREFIX + k); if (old !== null) { if (LS(key) === null) LS(key, old); LS(OLD_PREFIX + k, null); } }
+let updated = +LS(KEY.updated) || 0;
+function loadLocal() { try { const s = LS(KEY.cities); if (s) { cities = JSON.parse(s) || []; return true; } } catch (e) {} return false; }
+function saveLocal() { LS(KEY.cities, JSON.stringify(cities)); LS(KEY.updated, String(updated)); }
 /* cada cambio: se guarda aquí y se sube al Gist (con un pequeño retraso para agrupar cambios) */
 function persist() {
   updated = Date.now(); saveLocal();
   if (!gist) return;
-  LS("been-dirty", "1"); setSync("Subiendo…");
+  LS(KEY.dirty, "1"); setSync("Subiendo…");
   clearTimeout(persist.t); persist.t = setTimeout(pushGist, 1200);
 }
 function setSync(t, ok) { $("sync").textContent = t; $("sync").classList.toggle("ok", !!ok); }
 const clean = (arr) => arr.filter((c) => c && typeof c.n === "string" && /^[A-Z]{2}$/.test(c.cc) && isFinite(c.la) && isFinite(c.lo)).map((c) => ({n: c.n, la: +c.la, lo: +c.lo, cc: c.cc, t: +c.t || 0}));
 
 /* ---------- estilo del mapa: satélite, como el widget ---------- */
-// de lejos: NASA (Blue Marble de día, luces de ciudades de noche); al acercarse: foto de satélite en alta resolución
+// de lejos: NASA (Blue Marble de día, luces de ciudades de noche, dominio público).
+// Al acercarse: foto de satélite con licencia comercial si brand.json la configura (SAT);
+// si no, un mapa dibujado con OpenStreetMap (tierra, agua y bosques) con los mismos colores.
+const SAT = null; // null o {url, tileSize}
 const GIBS = (l) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${l}/default/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg`;
 const PAL = {
-  light: {sea:"#0b2a4a", land:"#3d5a3a", vis:"#7cc8f2", visA:.38, visLine:"#bfe7ff", border:"rgba(255,255,255,.28)", veil:.08, nasa:"BlueMarble_NextGeneration",
+  light: {sea:"#0b2a4a", land:"#3d5a3a", vis:"#7cc8f2", visA:.38, visLine:"#bfe7ff", border:"rgba(255,255,255,.28)", veil:.08, green:"#2f4d2c", nasa:"BlueMarble_NextGeneration",
           sky:"#8fc4ec", horizon:"#e6f3ff", space:"#e9eef3"},
-  dark:  {sea:"#05070d", land:"#141821", vis:"#5cc0f5", visA:.32, visLine:"#bfe7ff", border:"rgba(255,255,255,.2)", veil:.03, nasa:"VIIRS_CityLights_2012",
+  dark:  {sea:"#05070d", land:"#141821", vis:"#5cc0f5", visA:.32, visLine:"#bfe7ff", border:"rgba(255,255,255,.2)", veil:.03, green:"#10141b", nasa:"VIIRS_CityLights_2012",
           sky:"#0b1520", horizon:"#1d2a38", space:"#000000"},
 };
-let P = darkQ.matches ? PAL.dark : PAL.light;
+/* día o noche en el mapa: por defecto sigue al sistema; el botón ☀︎/☾ lo fija y se recuerda */
+let mapMode = LS("mm-mapmode"); // "day", "night" o null (automático)
+const isNight = () => mapMode ? mapMode === "night" : darkQ.matches;
+let P = isNight() ? PAL.dark : PAL.light;
 let features = [], usingTiles = true, mapReady = false, globe = true;
 const NAME = ["coalesce", ["get", "name:es"], ["get", "name:latin"], ["get", "name"]];
 const CLASS = (...c) => ["match", ["get", "class"], c, true, false];
 const LABEL = {"text-color": "#ffffff", "text-halo-color": "rgba(0,0,0,.55)", "text-halo-width": 1.2, "text-halo-blur": .6};
 const SKY = () => ({"sky-color": P.sky, "horizon-color": P.horizon, "fog-color": P.horizon, "sky-horizon-blend": .6, "horizon-fog-blend": .5, "fog-ground-blend": .4,
   "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, .9, 4, .6, 7, 0]});
-// la NASA llega hasta z8; de 6 a 8 se funde con la foto detallada
-const NASA_OP = ["interpolate", ["linear"], ["zoom"], 5.5, 1, 7.5, 0];
+// la NASA llega hasta z8; luego se funde con la foto detallada o con el mapa de OpenStreetMap
+const NASA_OP = SAT ? ["interpolate", ["linear"], ["zoom"], 5.5, 1, 7.5, 0] : ["interpolate", ["linear"], ["zoom"], 6.5, 1, 8.5, 0];
 
 function bgColor() { return P.sea; }
 function buildStyle() {
@@ -800,7 +821,7 @@ function buildStyle() {
       omt: {type: "vector", url: "https://tiles.openfreemap.org/planet", attribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'},
       nasaDay: {type: "raster", tiles: [GIBS("BlueMarble_NextGeneration")], tileSize: 256, maxzoom: 8, attribution: "Imágenes: NASA EOSDIS GIBS"},
       nasaNight: {type: "raster", tiles: [GIBS("VIIRS_CityLights_2012")], tileSize: 256, maxzoom: 8},
-      photo: {type: "raster", tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize: 256, maxzoom: 19, attribution: "Satélite: Esri, Maxar, Earthstar Geographics"},
+      ...(SAT ? {photo: {type: "raster", url: SAT.url, tileSize: SAT.tileSize}} : {}),
       countries: {type: "geojson", data: {type: "FeatureCollection", features: []}},
       pins: {type: "geojson", data: {type: "FeatureCollection", features: []}},
     },
@@ -808,9 +829,13 @@ function buildStyle() {
       {id: "bg", type: "background", paint: {"background-color": bgColor()}},
       // sin conexión: países propios sobre el mar, así el globo nunca sale vacío
       {id: "fallback-land", type: "fill", source: "countries", paint: {"fill-color": P.land}},
-      {id: "photo", type: "raster", source: "photo", minzoom: 5.5, paint: {"raster-fade-duration": 250, "raster-brightness-max": darkQ.matches ? .7 : 1}},
-      {id: "nasa-day", type: "raster", source: "nasaDay", maxzoom: 8, layout: {visibility: darkQ.matches ? "none" : "visible"}, paint: {"raster-opacity": NASA_OP, "raster-fade-duration": 250}},
-      {id: "nasa-night", type: "raster", source: "nasaNight", maxzoom: 8, layout: {visibility: darkQ.matches ? "visible" : "none"}, paint: {"raster-opacity": NASA_OP, "raster-fade-duration": 250}},
+      ...(SAT ? [{id: "photo", type: "raster", source: "photo", minzoom: 5.5, paint: {"raster-fade-duration": 250, "raster-brightness-max": isNight() ? .7 : 1}}] : [
+        {id: "hz-land", type: "background", minzoom: 6, paint: {"background-color": P.land}},
+        {id: "hz-green", type: "fill", source: "omt", "source-layer": "landcover", minzoom: 6, filter: CLASS("wood", "forest", "grass", "farmland"), paint: {"fill-color": P.green, "fill-opacity": .6}},
+        {id: "hz-water", type: "fill", source: "omt", "source-layer": "water", minzoom: 6, paint: {"fill-color": P.sea}},
+      ]),
+      {id: "nasa-day", type: "raster", source: "nasaDay", maxzoom: 9, layout: {visibility: isNight() ? "none" : "visible"}, paint: {"raster-opacity": NASA_OP, "raster-fade-duration": 250}},
+      {id: "nasa-night", type: "raster", source: "nasaNight", maxzoom: 9, layout: {visibility: isNight() ? "visible" : "none"}, paint: {"raster-opacity": NASA_OP, "raster-fade-duration": 250}},
       // velo claro, como en el widget
       {id: "veil", type: "background", paint: {"background-color": "#ffffff", "background-opacity": P.veil}},
       // países visitados: celeste translúcido con borde claro
@@ -839,12 +864,14 @@ function buildStyle() {
 }
 /* cambia claro/oscuro sin recargar el estilo */
 function applyPalette() {
-  P = darkQ.matches ? PAL.dark : PAL.light;
+  P = isNight() ? PAL.dark : PAL.light;
   const set = (id, prop, v) => { try { map.setPaintProperty(id, prop, v); } catch (e) {} };
   const vis = (id, on) => { try { map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); } catch (e) {} };
   set("bg", "background-color", bgColor()); set("fallback-land", "fill-color", P.land);
-  vis("nasa-day", !darkQ.matches); vis("nasa-night", darkQ.matches);
-  set("photo", "raster-brightness-max", darkQ.matches ? .7 : 1);
+  vis("nasa-day", !isNight()); vis("nasa-night", isNight());
+  set("photo", "raster-brightness-max", isNight() ? .7 : 1);
+  dnIcon();
+  set("hz-land", "background-color", P.land); set("hz-green", "fill-color", P.green); set("hz-water", "fill-color", P.sea);
   set("veil", "background-opacity", P.veil);
   set("visited", "fill-color", P.vis);
   set("visited", "fill-opacity", ["interpolate", ["linear"], ["zoom"], 2, P.visA, 7, P.visA * .6, 11, .08]);
@@ -890,7 +917,11 @@ map.on("error", (e) => {
   const src = e.sourceId || (e.source && e.source.id);
   if (src === "omt" && usingTiles) { usingTiles = false; try { map.setPaintProperty("bg", "background-color", bgColor()); } catch (x) {} }
 });
-darkQ.addEventListener("change", () => { if (mapReady) applyPalette(); });
+darkQ.addEventListener("change", () => { if (mapReady) applyPalette(); else dnIcon(); });
+/* el icono muestra a qué se cambia al tocarlo: ☾ de día, ☀︎ de noche */
+function dnIcon() { const n = isNight(); $("dnSun").style.display = n ? "" : "none"; $("dnMoon").style.display = n ? "none" : ""; $("daynight").setAttribute("aria-label", n ? "Poner el mapa de día" : "Poner el mapa de noche"); }
+$("daynight").onclick = () => { mapMode = isNight() ? "day" : "night"; LS("mm-mapmode", mapMode); if (mapReady) applyPalette(); else dnIcon(); };
+dnIcon();
 
 function setCountries() {
   const src = map.getSource("countries"); if (!src) return;
@@ -1142,7 +1173,7 @@ async function copy(text, okId, msg) {
   catch (e) { $(okId).textContent = "No pude copiar"; }
   setTimeout(() => ($(okId).textContent = ""), 4000);
 }
-/* lo que dibuja el widget (mismo formato que BEEN1) */
+/* lo que dibuja el widget (lo mismo que se copia con el prefijo MM1:) */
 function widgetPayload() {
   const all = [...new Set(cities.map((c) => c.cc))];
   const conts = new Set(all.map((cc) => (CO[cc] || [])[1]).filter(Boolean));
@@ -1151,7 +1182,7 @@ function widgetPayload() {
 }
 // el código del widget lleva dentro el id del Gist, así no hay que configurar nada en Scriptable
 $("copyCode").onclick = () => copy($("code").value.replace(/const GIST_ID = ".*?";/, `const GIST_ID = "${gist ? gist.id : ""}";`), "okCode", gist ? "Copiado ✓" : "Copiado ✓ (sin sincronización)");
-$("copyData").onclick = () => copy("BEEN1:" + JSON.stringify(widgetPayload()), "okData", " Copiado ✓ Ahora ejecuta Been");
+$("copyData").onclick = () => copy("MM1:" + JSON.stringify(widgetPayload()), "okData", " Copiado ✓ Ahora ejecuta el script en Scriptable");
 
 /* ---------- copia de seguridad ---------- */
 $("importBtn").onclick = () => $("importFile").click();
@@ -1166,7 +1197,7 @@ $("importFile").onchange = async () => {
     const added = cities.length - before;
     persist(); render(); fitted = false; initialFit();
     toast(added ? `${added} ciudades importadas` : "Ya tenías todas esas ciudades");
-  } catch (e) { toast("Ese archivo no es una copia de Mi mundo"); }
+  } catch (e) { toast("Ese archivo no es una copia de WhereNow?"); }
 };
 $("exportBtn").onclick = async () => {
   const txt = JSON.stringify({cities, updated}, null, 1), name = "mis-ciudades.json";
@@ -1178,7 +1209,7 @@ $("exportBtn").onclick = async () => {
 
 /* ---------- sincronización con un Gist secreto de GitHub ---------- */
 const GFILE = "mi-mundo.json";
-let gist = null; try { gist = JSON.parse(LS("been-gist")); } catch (e) {}
+let gist = null; try { gist = JSON.parse(LS(KEY.gist)); } catch (e) {}
 const gh = (path, opt = {}, token = gist && gist.token) => fetch("https://api.github.com" + path, {...opt, cache: "no-store",
   headers: {Accept: "application/vnd.github+json", Authorization: "Bearer " + token, "X-GitHub-Api-Version": "2022-11-28", ...(opt.body ? {"Content-Type": "application/json"} : {})}})
   .then(async (r) => { if (!r.ok) { const e = new Error("GitHub " + r.status); e.status = r.status; throw e; } return r.json(); });
@@ -1193,7 +1224,7 @@ async function pushGist() {
   if (!gist || pushing) return; pushing = true;
   try {
     await gh(`/gists/${gist.id}`, {method: "PATCH", body: JSON.stringify({files: {[GFILE]: {content: gistDoc()}}})});
-    LS("been-dirty", null); gist.at = Date.now(); LS("been-gist", JSON.stringify(gist)); setSync("Sincronizado", true); syncUI();
+    LS(KEY.dirty, null); gist.at = Date.now(); LS(KEY.gist, JSON.stringify(gist)); setSync("Sincronizado", true); syncUI();
   } catch (e) { setSync(e.status === 401 ? "Token caducado: vuelve a conectar" : "Sin conexión: se subirá luego"); }
   pushing = false;
 }
@@ -1202,7 +1233,7 @@ async function pullGist() {
   if (!gist) return;
   try {
     const d = await readGistFile(await gh(`/gists/${gist.id}`));
-    const dirty = LS("been-dirty");
+    const dirty = LS(KEY.dirty);
     if (d && Array.isArray(d.cities) && !dirty && (+d.updated || 0) > updated) {
       cities = clean(d.cities); updated = +d.updated; saveLocal(); render(); fitted = false; initialFit(); setSync("Sincronizado", true);
     } else if (dirty || !d || (+d.updated || 0) < updated) await pushGist();
@@ -1235,24 +1266,24 @@ async function connectGist() {
   } catch (e) { $("connect").disabled = false; return tokErr("No pude conectar con GitHub. Revisa la conexión a internet."); }
   $("okTok").textContent = "Conectando…";
   try {
-    // si ya hay un Gist de Mi mundo en la cuenta (por ejemplo desde otro dispositivo), se reutiliza
+    // si ya hay un Gist de la app en la cuenta (por ejemplo desde otro dispositivo), se reutiliza
     const list = await gh("/gists?per_page=100", {}, token);
     const found = list.find((g) => g.files && g.files[GFILE]);
     if (found) {
       gist = {id: found.id, token, url: found.html_url, login};
       const d = await readGistFile(await gh(`/gists/${found.id}`, {}, token));
       if (d && Array.isArray(d.cities) && (+d.updated || 0) > updated) { cities = clean(d.cities); updated = +d.updated; saveLocal(); render(); }
-      else { LS("been-gist", JSON.stringify(gist)); await pushGist(); }
+      else { LS(KEY.gist, JSON.stringify(gist)); await pushGist(); }
     } else {
       if (!updated) updated = Date.now();
-      const g = await gh("/gists", {method: "POST", body: JSON.stringify({description: "Mi mundo — mis países y ciudades (lo lee el widget)", public: false, files: {[GFILE]: {content: gistDoc()}}})}, token);
+      const g = await gh("/gists", {method: "POST", body: JSON.stringify({description: "WhereNow? — mis países y ciudades (lo lee el widget)", public: false, files: {[GFILE]: {content: gistDoc()}}})}, token);
       gist = {id: g.id, token, url: g.html_url, login};
     }
-    gist.at = Date.now(); LS("been-gist", JSON.stringify(gist)); LS("been-dirty", null);
+    gist.at = Date.now(); LS(KEY.gist, JSON.stringify(gist)); LS(KEY.dirty, null);
     $("tok").value = ""; $("okTok").textContent = ""; setSync("Sincronizado", true); syncUI();
     toast("Conectado. Ahora copia el código del widget");
   } catch (e) {
-    gist = null; LS("been-gist", null);
+    gist = null; LS(KEY.gist, null);
     tokErr(e.status === 403 || e.status === 404
       ? `El token (cuenta @${login}) no puede crear Gists. Si es de los nuevos (github_pat_…), en «Account permissions → Gists» elige «Read and write»; o crea uno con el enlace de arriba, que ya lleva el permiso.`
       : e.status === 401 ? "GitHub ha rechazado el token al guardar. Crea uno nuevo." : "No pude conectar con GitHub. Revisa la conexión a internet.");
@@ -1280,8 +1311,8 @@ $("pasteTok").onclick = async () => {
   catch (e) { $("tok").focus(); tokErr("No pude leer el portapapeles: mantén pulsado el campo y elige Pegar."); }
 };
 $("tok").addEventListener("keydown", (e) => { if (e.key === "Enter") connectGist(); });
-$("disconnect").onclick = () => { gist = null; LS("been-gist", null); LS("been-dirty", null); syncUI(); setSync("Guardado en este dispositivo"); toast("Desconectado. El Gist sigue en GitHub"); };
-addEventListener("online", () => { if (LS("been-dirty")) pushGist(); });
+$("disconnect").onclick = () => { gist = null; LS(KEY.gist, null); LS(KEY.dirty, null); syncUI(); setSync("Guardado en este dispositivo"); toast("Desconectado. El Gist sigue en GitHub"); };
+addEventListener("online", () => { if (LS(KEY.dirty)) pushGist(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pullGist(); });
 
 /* ---------- arranque ---------- */
