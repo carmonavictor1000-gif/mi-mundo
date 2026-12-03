@@ -15,6 +15,8 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+<link rel="preconnect" href="https://gibs.earthdata.nasa.gov" crossorigin>
+<link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <!-- Nunito solo se descarga si el sistema no tiene SF Pro Rounded (ui-rounded) -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap">
@@ -768,100 +770,86 @@ function persist() {
 function setSync(t, ok) { $("sync").textContent = t; $("sync").classList.toggle("ok", !!ok); }
 const clean = (arr) => arr.filter((c) => c && typeof c.n === "string" && /^[A-Z]{2}$/.test(c.cc) && isFinite(c.la) && isFinite(c.lo)).map((c) => ({n: c.n, la: +c.la, lo: +c.lo, cc: c.cc, t: +c.t || 0}));
 
-/* ---------- paleta del mapa (claro / oscuro) ---------- */
+/* ---------- estilo del mapa: satélite, como el widget ---------- */
+// de lejos: NASA (Blue Marble de día, luces de ciudades de noche); al acercarse: foto de satélite en alta resolución
+const GIBS = (l) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${l}/default/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg`;
 const PAL = {
-  light: {land:"#f7f6f3", sea:"#c4dced", vis:"#7cc8f2", visLine:"#3fa6e0", wood:"#e1ecd8", grass:"#e9f0df", ice:"#ffffff", sand:"#f2ecdc", park:"#dcebd2", res:"#efede8", build:"#e7e4de",
-          border:"#a9b0ba", road:"#ffffff", roadCase:"#dcdcdc", motor:"#f9d77e", motorCase:"#e6b84f", rail:"#c9c9c9", river:"#c4dced",
-          text:"#4a515b", text2:"#79818c", halo:"rgba(255,255,255,.9)", waterText:"#6b93b3", shadow:"#5b6b7b", hi:"#ffffff",
-          sky:"#cfe3f3", horizon:"#ffffff", space:"#e9eef3"},
-  dark:  {land:"#24272c", sea:"#0d1a26", vis:"#2f86bf", visLine:"#5cc0f5", wood:"#232c27", grass:"#262d27", ice:"#2c3036", sand:"#2c2a25", park:"#223026", res:"#292b30", build:"#30333a",
-          border:"#5b636e", road:"#3a3e45", roadCase:"#2a2d32", motor:"#6b5a35", motorCase:"#4a3f28", rail:"#40444b", river:"#0d1a26",
-          text:"#c9ced6", text2:"#8b929c", halo:"rgba(0,0,0,.75)", waterText:"#5a7d99", shadow:"#000000", hi:"#3a4048",
+  light: {sea:"#0b2a4a", land:"#3d5a3a", vis:"#7cc8f2", visA:.38, visLine:"#bfe7ff", border:"rgba(255,255,255,.28)", veil:.08, nasa:"BlueMarble_NextGeneration",
+          sky:"#8fc4ec", horizon:"#e6f3ff", space:"#e9eef3"},
+  dark:  {sea:"#05070d", land:"#141821", vis:"#5cc0f5", visA:.32, visLine:"#bfe7ff", border:"rgba(255,255,255,.2)", veil:.03, nasa:"VIIRS_CityLights_2012",
           sky:"#0b1520", horizon:"#1d2a38", space:"#000000"},
 };
 let P = darkQ.matches ? PAL.dark : PAL.light;
 let features = [], usingTiles = true, mapReady = false, globe = true;
 const NAME = ["coalesce", ["get", "name:es"], ["get", "name:latin"], ["get", "name"]];
 const CLASS = (...c) => ["match", ["get", "class"], c, true, false];
+const LABEL = {"text-color": "#ffffff", "text-halo-color": "rgba(0,0,0,.55)", "text-halo-width": 1.2, "text-halo-blur": .6};
+const SKY = () => ({"sky-color": P.sky, "horizon-color": P.horizon, "fog-color": P.horizon, "sky-horizon-blend": .6, "horizon-fog-blend": .5, "fog-ground-blend": .4,
+  "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, .9, 4, .6, 7, 0]});
+// la NASA llega hasta z8; de 6 a 8 se funde con la foto detallada
+const NASA_OP = ["interpolate", ["linear"], ["zoom"], 5.5, 1, 7.5, 0];
 
-function bgColor() { return usingTiles ? ["interpolate", ["linear"], ["zoom"], 5, P.sea, 6.5, P.land] : P.sea; }
+function bgColor() { return P.sea; }
 function buildStyle() {
   return {
     version: 8,
     glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
     projection: {type: "globe"},
-    sky: {"sky-color": P.sky, "horizon-color": P.horizon, "fog-color": P.horizon, "sky-horizon-blend": .6, "horizon-fog-blend": .5, "fog-ground-blend": .4,
-          "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, .9, 4, .6, 7, 0]},
+    sky: SKY(),
     sources: {
       omt: {type: "vector", url: "https://tiles.openfreemap.org/planet", attribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'},
-      dem: {type: "raster-dem", tiles: ["https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png"], encoding: "terrarium", tileSize: 256, maxzoom: 12, attribution: "Relieve: Mapzen/AWS Terrain Tiles"},
+      nasaDay: {type: "raster", tiles: [GIBS("BlueMarble_NextGeneration")], tileSize: 256, maxzoom: 8, attribution: "Imágenes: NASA EOSDIS GIBS"},
+      nasaNight: {type: "raster", tiles: [GIBS("VIIRS_CityLights_2012")], tileSize: 256, maxzoom: 8},
+      photo: {type: "raster", tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize: 256, maxzoom: 19, attribution: "Satélite: Esri, Maxar, Earthstar Geographics"},
       countries: {type: "geojson", data: {type: "FeatureCollection", features: []}},
       pins: {type: "geojson", data: {type: "FeatureCollection", features: []}},
     },
     layers: [
-      // con poco zoom: mar + países propios, así el globo nunca sale vacío mientras cargan las teselas
       {id: "bg", type: "background", paint: {"background-color": bgColor()}},
-      {id: "fallback-land", type: "fill", source: "countries", maxzoom: 7, paint: {"fill-color": P.land}},
-      {id: "wood", type: "fill", source: "omt", "source-layer": "landcover", filter: CLASS("wood", "forest"), paint: {"fill-color": P.wood, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 3, .7, 10, 1]}},
-      {id: "grass", type: "fill", source: "omt", "source-layer": "landcover", filter: CLASS("grass", "farmland", "wetland"), paint: {"fill-color": P.grass, "fill-opacity": .6}},
-      {id: "sand", type: "fill", source: "omt", "source-layer": "landcover", filter: CLASS("sand"), paint: {"fill-color": P.sand}},
-      {id: "ice", type: "fill", source: "omt", "source-layer": "landcover", filter: CLASS("ice", "glacier"), paint: {"fill-color": P.ice, "fill-opacity": .9}},
-      {id: "park", type: "fill", source: "omt", "source-layer": "park", minzoom: 6, paint: {"fill-color": P.park, "fill-opacity": .7}},
-      {id: "residential", type: "fill", source: "omt", "source-layer": "landuse", minzoom: 9, filter: CLASS("residential", "suburb", "neighbourhood"), paint: {"fill-color": P.res, "fill-opacity": .8}},
-      // países visitados: van debajo del agua real, así la costa siempre es la de las teselas
-      {id: "visited", type: "fill", source: "countries", filter: ["in", ["get", "id"], ["literal", []]], paint: {"fill-color": P.vis, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 2, .9, 5, .75, 8, .4, 12, .15], "fill-antialias": false}},
-      {id: "hillshade", type: "hillshade", source: "dem", paint: {"hillshade-exaggeration": ["interpolate", ["linear"], ["zoom"], 1, .45, 8, .3], "hillshade-shadow-color": P.shadow, "hillshade-highlight-color": P.hi, "hillshade-accent-color": P.shadow, "hillshade-illumination-anchor": "map"}},
-      {id: "water", type: "fill", source: "omt", "source-layer": "water", filter: ["!=", ["get", "brunnel"], "tunnel"], paint: {"fill-color": P.sea}},
-      {id: "river", type: "line", source: "omt", "source-layer": "waterway", minzoom: 6, paint: {"line-color": P.river, "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 8, .6, 16, 5]}},
-      {id: "building", type: "fill", source: "omt", "source-layer": "building", minzoom: 14, paint: {"fill-color": P.build, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0, 15.5, 1]}},
-      {id: "road-case", type: "line", source: "omt", "source-layer": "transportation", minzoom: 9, filter: CLASS("primary", "secondary", "tertiary", "trunk"), layout: {"line-cap": "round", "line-join": "round"}, paint: {"line-color": P.roadCase, "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 9, 1, 18, 22]}},
-      {id: "road-minor", type: "line", source: "omt", "source-layer": "transportation", minzoom: 12, filter: CLASS("minor", "service"), layout: {"line-cap": "round", "line-join": "round"}, paint: {"line-color": P.road, "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 12, .5, 18, 14]}},
-      {id: "road", type: "line", source: "omt", "source-layer": "transportation", minzoom: 7, filter: CLASS("primary", "secondary", "tertiary", "trunk"), layout: {"line-cap": "round", "line-join": "round"}, paint: {"line-color": P.road, "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 7, .4, 18, 19]}},
-      {id: "rail", type: "line", source: "omt", "source-layer": "transportation", minzoom: 10, filter: CLASS("rail"), paint: {"line-color": P.rail, "line-width": 1, "line-dasharray": [3, 2]}},
-      {id: "motor-case", type: "line", source: "omt", "source-layer": "transportation", minzoom: 5, filter: CLASS("motorway"), layout: {"line-cap": "round", "line-join": "round"}, paint: {"line-color": P.motorCase, "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 5, .6, 18, 24]}},
-      {id: "motor", type: "line", source: "omt", "source-layer": "transportation", minzoom: 5, filter: CLASS("motorway"), layout: {"line-cap": "round", "line-join": "round"}, paint: {"line-color": P.motor, "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 5, .3, 18, 20]}},
+      // sin conexión: países propios sobre el mar, así el globo nunca sale vacío
+      {id: "fallback-land", type: "fill", source: "countries", paint: {"fill-color": P.land}},
+      {id: "photo", type: "raster", source: "photo", minzoom: 5.5, paint: {"raster-fade-duration": 250, "raster-brightness-max": darkQ.matches ? .7 : 1}},
+      {id: "nasa-day", type: "raster", source: "nasaDay", maxzoom: 8, layout: {visibility: darkQ.matches ? "none" : "visible"}, paint: {"raster-opacity": NASA_OP, "raster-fade-duration": 250}},
+      {id: "nasa-night", type: "raster", source: "nasaNight", maxzoom: 8, layout: {visibility: darkQ.matches ? "visible" : "none"}, paint: {"raster-opacity": NASA_OP, "raster-fade-duration": 250}},
+      // velo claro, como en el widget
+      {id: "veil", type: "background", paint: {"background-color": "#ffffff", "background-opacity": P.veil}},
+      // países visitados: celeste translúcido con borde claro
+      {id: "visited", type: "fill", source: "countries", filter: ["in", ["get", "id"], ["literal", []]], paint: {"fill-color": P.vis, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 2, P.visA, 7, P.visA * .6, 11, .08]}},
+      {id: "visited-line", type: "line", source: "countries", filter: ["in", ["get", "id"], ["literal", []]], layout: {"line-join": "round"},
+       paint: {"line-color": P.visLine, "line-opacity": .95, "line-width": ["interpolate", ["linear"], ["zoom"], 1, .8, 5, 1.6, 10, 2.4]}},
       {id: "border", type: "line", source: "omt", "source-layer": "boundary", filter: ["all", ["==", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1]], layout: {"line-join": "round"},
-       paint: {"line-color": P.border, "line-width": ["interpolate", ["linear"], ["zoom"], 1, .5, 5, 1, 10, 1.8], "line-dasharray": ["case", ["==", ["get", "disputed"], 1], ["literal", [2, 2]], ["literal", [1, 0]]]}},
-      {id: "border-state", type: "line", source: "omt", "source-layer": "boundary", minzoom: 5, filter: ["all", ["==", ["get", "admin_level"], 4], ["!=", ["get", "maritime"], 1]], paint: {"line-color": P.border, "line-opacity": .45, "line-width": .7, "line-dasharray": [3, 2]}},
-      {id: "water-name", type: "symbol", source: "omt", "source-layer": "water_name", filter: ["match", ["geometry-type"], ["Point", "MultiPoint"], true, false],
-       layout: {"text-field": NAME, "text-font": ["Noto Sans Italic"], "text-size": ["interpolate", ["linear"], ["zoom"], 1, 10, 6, 13], "text-letter-spacing": .15, "text-max-width": 6},
-       paint: {"text-color": P.waterText, "text-halo-color": P.halo, "text-halo-width": .8}},
-      {id: "road-name", type: "symbol", source: "omt", "source-layer": "transportation_name", minzoom: 13, filter: CLASS("primary", "secondary", "tertiary", "minor", "trunk"),
-       layout: {"symbol-placement": "line", "text-field": NAME, "text-font": ["Noto Sans Regular"], "text-size": 12}, paint: {"text-color": P.text2, "text-halo-color": P.halo, "text-halo-width": 1.5}},
-      {id: "town", type: "symbol", source: "omt", "source-layer": "place", minzoom: 8, filter: CLASS("town", "village"),
-       layout: {"text-field": NAME, "text-font": ["Noto Sans Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 8, 11, 14, 15], "text-max-width": 8}, paint: {"text-color": P.text2, "text-halo-color": P.halo, "text-halo-width": 1.4}},
-      {id: "city", type: "symbol", source: "omt", "source-layer": "place", minzoom: 4, filter: ["all", CLASS("city"), ["<=", ["coalesce", ["get", "rank"], 99], ["step", ["zoom"], 4, 5, 6, 6, 9, 7, 99]]],
-       layout: {"text-field": NAME, "text-font": ["Noto Sans Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 4, 11, 8, 14, 12, 18], "text-max-width": 8, "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": .6},
-       paint: {"text-color": P.text, "text-halo-color": P.halo, "text-halo-width": 1.4}},
-      {id: "state", type: "symbol", source: "omt", "source-layer": "place", minzoom: 5, maxzoom: 9, filter: CLASS("state"),
-       layout: {"text-field": NAME, "text-font": ["Noto Sans Regular"], "text-size": 11, "text-transform": "uppercase", "text-letter-spacing": .12, "text-max-width": 7}, paint: {"text-color": P.text2, "text-halo-color": P.halo, "text-halo-width": 1.2, "text-opacity": .8}},
-      {id: "country", type: "symbol", source: "omt", "source-layer": "place", maxzoom: 8, filter: ["all", CLASS("country"), ["<=", ["coalesce", ["get", "rank"], 9], ["step", ["zoom"], 2, 2, 3, 3, 5, 4, 9]]],
-       layout: {"text-field": NAME, "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 1, 10, 4, 13, 7, 16], "text-max-width": 7, "text-letter-spacing": .02},
-       paint: {"text-color": P.text, "text-halo-color": P.halo, "text-halo-width": 1.4}},
-      // mis ciudades
-      {id: "dots", type: "circle", source: "pins", filter: ["==", ["get", "w"], 0],
-       paint: {"circle-color": "#ff3b30", "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 2.6, 5, 4, 10, 6], "circle-stroke-color": "#ffffff", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 1, .9, 8, 1.8], "circle-pitch-alignment": "map"}},
+       paint: {"line-color": P.border, "line-width": ["interpolate", ["linear"], ["zoom"], 1, .5, 5, .9, 10, 1.4], "line-dasharray": ["case", ["==", ["get", "disputed"], 1], ["literal", [2, 2]], ["literal", [1, 0]]]}},
+      {id: "road", type: "line", source: "omt", "source-layer": "transportation", minzoom: 10, filter: CLASS("motorway", "trunk", "primary"), layout: {"line-cap": "round", "line-join": "round"},
+       paint: {"line-color": "#ffffff", "line-opacity": .35, "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 10, .5, 18, 6]}},
+      {id: "town", type: "symbol", source: "omt", "source-layer": "place", minzoom: 9, filter: CLASS("town", "village"),
+       layout: {"text-field": NAME, "text-font": ["Noto Sans Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 9, 11, 14, 14], "text-max-width": 8}, paint: {...LABEL, "text-opacity": .85}},
+      {id: "city", type: "symbol", source: "omt", "source-layer": "place", minzoom: 5, filter: ["all", CLASS("city"), ["<=", ["coalesce", ["get", "rank"], 99], ["step", ["zoom"], 4, 6, 6, 9, 99]]],
+       layout: {"text-field": NAME, "text-font": ["Noto Sans Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 5, 11, 8, 13, 12, 17], "text-max-width": 8, "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": .7},
+       paint: LABEL},
+      {id: "country", type: "symbol", source: "omt", "source-layer": "place", minzoom: 2.5, maxzoom: 7, filter: ["all", CLASS("country"), ["<=", ["coalesce", ["get", "rank"], 9], ["step", ["zoom"], 2, 3, 3, 5, 4]]],
+       layout: {"text-field": NAME, "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 2, 10, 4, 12, 7, 15], "text-max-width": 7, "text-letter-spacing": .04, "text-transform": "uppercase"},
+       paint: {...LABEL, "text-opacity": .8}},
+      // mis ciudades: chinchetas 📍 pequeñas clavadas en la ciudad y ⭐ en las maravillas
+      {id: "dots", type: "symbol", source: "pins", filter: ["==", ["get", "w"], 0],
+       layout: {"icon-image": "pin", "icon-anchor": "bottom", "icon-size": ["interpolate", ["linear"], ["zoom"], 1, .42, 6, .55, 12, .8], "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["-", 0, ["get", "la"]]}},
       {id: "stars", type: "symbol", source: "pins", filter: [">", ["get", "w"], 0],
-       layout: {"icon-image": "star", "icon-size": ["interpolate", ["linear"], ["zoom"], 1, .55, 6, .8, 12, 1.1], "icon-allow-overlap": true, "icon-ignore-placement": true}},
+       layout: {"icon-image": "star", "icon-size": ["interpolate", ["linear"], ["zoom"], 1, .42, 6, .55, 12, .8], "icon-allow-overlap": true, "icon-ignore-placement": true}},
     ],
   };
 }
-/* repinta la paleta sin recargar el estilo */
+/* cambia claro/oscuro sin recargar el estilo */
 function applyPalette() {
   P = darkQ.matches ? PAL.dark : PAL.light;
   const set = (id, prop, v) => { try { map.setPaintProperty(id, prop, v); } catch (e) {} };
+  const vis = (id, on) => { try { map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); } catch (e) {} };
   set("bg", "background-color", bgColor()); set("fallback-land", "fill-color", P.land);
-  set("wood", "fill-color", P.wood); set("grass", "fill-color", P.grass); set("sand", "fill-color", P.sand); set("ice", "fill-color", P.ice); set("park", "fill-color", P.park); set("residential", "fill-color", P.res);
+  vis("nasa-day", !darkQ.matches); vis("nasa-night", darkQ.matches);
+  set("photo", "raster-brightness-max", darkQ.matches ? .7 : 1);
+  set("veil", "background-opacity", P.veil);
   set("visited", "fill-color", P.vis);
-  set("hillshade", "hillshade-shadow-color", P.shadow); set("hillshade", "hillshade-highlight-color", P.hi); set("hillshade", "hillshade-accent-color", P.shadow);
-  set("water", "fill-color", P.sea); set("river", "line-color", P.river); set("building", "fill-color", P.build);
-  for (const id of ["road", "road-minor"]) set(id, "line-color", P.road);
-  set("road-case", "line-color", P.roadCase); set("motor", "line-color", P.motor); set("motor-case", "line-color", P.motorCase); set("rail", "line-color", P.rail);
-  set("border", "line-color", P.border); set("border-state", "line-color", P.border);
-  for (const id of ["town", "road-name", "state"]) { set(id, "text-color", P.text2); set(id, "text-halo-color", P.halo); }
-  for (const id of ["city", "country"]) { set(id, "text-color", P.text); set(id, "text-halo-color", P.halo); }
-  set("water-name", "text-color", P.waterText); set("water-name", "text-halo-color", P.halo);
-  try { map.setSky({"sky-color": P.sky, "horizon-color": P.horizon, "fog-color": P.horizon, "sky-horizon-blend": .6, "horizon-fog-blend": .5, "fog-ground-blend": .4, "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, .9, 4, .6, 7, 0]}); } catch (e) {}
+  set("visited", "fill-opacity", ["interpolate", ["linear"], ["zoom"], 2, P.visA, 7, P.visA * .6, 11, .08]);
+  set("border", "line-color", P.border);
+  try { map.setSky(SKY()); } catch (e) {}
 }
 
 /* ---------- mapa ---------- */
@@ -873,20 +861,19 @@ const map = new maplibregl.Map({
 map.addControl(new maplibregl.AttributionControl({compact: true}), "top-left");
 map.touchZoomRotate.enableRotation();
 
-/* estrella dorada dibujada en canvas (las fuentes del mapa no tienen emoji) */
-function starImage() {
-  const s = 64, c = document.createElement("canvas"); c.width = c.height = s;
-  const x = c.getContext("2d"); const R = 26, r = 11.5, cx = 32, cy = 33;
-  x.beginPath();
-  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r : R; x[i ? "lineTo" : "moveTo"](cx + rr * Math.cos(a), cy + rr * Math.sin(a)); }
-  x.closePath(); x.lineJoin = "round";
-  x.shadowColor = "rgba(0,0,0,.35)"; x.shadowBlur = 4; x.shadowOffsetY = 1.5;
-  x.lineWidth = 5; x.strokeStyle = "#fff"; x.stroke(); x.shadowColor = "transparent";
-  const g = x.createLinearGradient(0, 8, 0, 58); g.addColorStop(0, "#ffd84d"); g.addColorStop(1, "#ffab00");
-  x.fillStyle = g; x.fill();
-  return {width: s, height: s, data: x.getImageData(0, 0, s, s).data};
+/* chincheta 📍 y estrella ⭐ dibujadas con los emoji del sistema (las fuentes del mapa no tienen emoji).
+   La chincheta se recorta para que la punta de la aguja quede justo en el centro del borde de abajo. */
+function emojiImage(ch, pin) {
+  const t = 64, w = 64, h = pin ? 60 : 64, c = document.createElement("canvas"); c.width = w; c.height = h;
+  const x = c.getContext("2d"); x.font = `${t}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; x.textBaseline = "alphabetic";
+  if (pin) x.fillText(ch, w / 2 - .4975 * t, h - .065 * t);
+  else { x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(ch, w / 2, h / 2 + 3); }
+  return {width: w, height: h, data: x.getImageData(0, 0, w, h).data};
 }
-map.on("styleimagemissing", (e) => { if (e.id === "star") map.addImage("star", starImage(), {pixelRatio: 2}); });
+map.on("styleimagemissing", (e) => {
+  if (e.id === "pin") map.addImage("pin", emojiImage("📍", true), {pixelRatio: 2});
+  if (e.id === "star") map.addImage("star", emojiImage("⭐", false), {pixelRatio: 2});
+});
 
 map.on("load", () => {
   mapReady = true;
@@ -901,7 +888,7 @@ function initialFit() { if (fitted || !mapReady || !cities.length) return; fitte
 map.on("error", (e) => {
   // sin teselas (sin conexión): se dibujan los países propios sobre fondo de mar
   const src = e.sourceId || (e.source && e.source.id);
-  if (src === "omt" && usingTiles) { usingTiles = false; try { map.setLayerZoomRange("fallback-land", 0, 24); map.setPaintProperty("bg", "background-color", bgColor()); } catch (x) {} }
+  if (src === "omt" && usingTiles) { usingTiles = false; try { map.setPaintProperty("bg", "background-color", bgColor()); } catch (x) {} }
 });
 darkQ.addEventListener("change", () => { if (mapReady) applyPalette(); });
 
@@ -914,9 +901,10 @@ function paint() {
   const ids = [...visitedIds()];
   const f = ["in", ["get", "id"], ["literal", ids]];
   map.setFilter("visited", f);
+  map.setFilter("visited-line", f);
   map.getSource("pins").setData({type: "FeatureCollection", features: cities.map((c) => {
     const w = wonderOf(c);
-    return {type: "Feature", properties: {n: c.n, cc: c.cc, w: w ? w[4] : 0}, geometry: {type: "Point", coordinates: [c.lo, c.la]}};
+    return {type: "Feature", properties: {n: c.n, cc: c.cc, la: c.la, w: w ? w[4] : 0}, geometry: {type: "Point", coordinates: [c.lo, c.la]}};
   })});
 }
 function visitedIds() { const s = new Set(); for (const c of cities) { const k = CO[c.cc]; if (k) s.add(+k[0]); } return s; }
@@ -1064,7 +1052,7 @@ function render() {
     $("list").innerHTML = Object.keys(groups).sort((a, b) => groups[b].length - groups[a].length || cname(a).localeCompare(cname(b), "es")).map((cc) =>
       `<div class="cg"><div class="cgh"><b>${flag(cc)} ${esc(cname(cc))}${cc in TERR ? `<em>${TERR[cc] ? "territorio de " + esc(cname(TERR[cc])) : "territorio en disputa"}</em>` : ""}</b><span>${groups[cc].length} ${groups[cc].length === 1 ? "ciudad" : "ciudades"}</span></div><ul class="card">${
         groups[cc].sort((a, b) => a[0].n.localeCompare(b[0].n, "es")).map(([c, i]) =>
-          `<li><div class="row tap" data-go="${i}" role="button" tabindex="0">${wonderOf(c) ? '<span style="font-size:15px">⭐</span>' : '<span class="dotmini"></span>'}<span class="t">${esc(c.n)}</span><button class="del" type="button" data-i="${i}" aria-label="Quitar ${esc(c.n)}"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm4.2 12.8-1.4 1.4L12 13.4l-2.8 2.8-1.4-1.4 2.8-2.8-2.8-2.8 1.4-1.4 2.8 2.8 2.8-2.8 1.4 1.4-2.8 2.8 2.8 2.8Z"/></svg></button></div></li>`).join("")
+          `<li><div class="row tap" data-go="${i}" role="button" tabindex="0">${wonderOf(c) ? '<span style="font-size:13px">⭐</span>' : '<span style="font-size:13px">📍</span>'}<span class="t">${esc(c.n)}</span><button class="del" type="button" data-i="${i}" aria-label="Quitar ${esc(c.n)}"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm4.2 12.8-1.4 1.4L12 13.4l-2.8 2.8-1.4-1.4 2.8-2.8-2.8-2.8 1.4-1.4 2.8 2.8 2.8-2.8 1.4 1.4-2.8 2.8 2.8 2.8Z"/></svg></button></div></li>`).join("")
       }</ul></div>`).join("");
   }
   paint();
