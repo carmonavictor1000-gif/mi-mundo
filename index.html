@@ -145,6 +145,8 @@ ul{list-style:none;margin:0;padding:0}
 .steps a{color:var(--accent);font-weight:600;text-decoration:none}
 .field{display:block;width:100%;margin-top:10px;height:40px;border-radius:10px;border:0;background:var(--fill);padding:0 12px;font-size:16px;color:var(--label);outline:none}
 .field:focus{box-shadow:0 0 0 2px var(--accent)}
+.secret{-webkit-text-security:disc;text-security:disc;font-family:ui-monospace,Menlo,monospace;letter-spacing:.05em}
+.err{margin-top:10px;padding:10px 12px;border-radius:10px;background:light-dark(rgba(255,59,48,.1),rgba(255,69,58,.18));color:var(--label);font-size:14px}
 [hidden]{display:none!important}
 .btn{display:inline-flex;align-items:center;justify-content:center;margin-top:10px;height:40px;padding:0 16px;border-radius:12px;background:var(--accent);color:#fff;font-weight:700;font-size:15px}
 .btn.alt{background:var(--fill);color:var(--accent)}
@@ -217,15 +219,19 @@ code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--fill
         <ol class="steps" style="margin:0;padding:0">
           <li><b>Crea un token</b> en GitHub con el permiso <code>gist</code> (nada más).<br><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Mi%20mundo" target="_blank" rel="noopener">Crear token en GitHub</a></li>
           <li><b>Pégalo aquí.</b> Se queda guardado solo en este dispositivo.
-            <input id="tok" class="field" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_…" aria-label="Token de GitHub">
-            <button class="btn" id="connect" type="button">Conectar</button><span class="ok" id="okTok"></span></li>
+            <!-- campo de texto enmascarado (no type=password): así el navegador no lo rellena con una contraseña guardada -->
+            <input id="tok" class="field secret" type="text" name="gh-token-mi-mundo" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" placeholder="ghp_… o github_pat_…" aria-label="Token de GitHub">
+            <button class="btn" id="connect" type="button">Conectar</button> <button class="btn alt" id="pasteTok" type="button">Pegar</button><span class="ok" id="okTok"></span>
+            <div class="err" id="tokErr" hidden></div></li>
         </ol>
       </div>
       <div class="card" id="syncOn" hidden>
         <div class="row"><span class="ic" style="background:#34c759;color:#fff">✓</span><span class="t">Conectado a GitHub<small id="syncWhen" style="display:block;color:var(--label2);font-size:14px"></small></span></div>
+        <button class="row" id="copyTok" type="button" style="color:var(--accent)">Copiar token para otro dispositivo<span class="ok" id="okCopyTok"></span></button>
         <a class="row tap" id="gistLink" href="#" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none">Ver los datos en GitHub</a>
         <button class="row" id="disconnect" type="button" style="color:var(--red)">Desconectar este dispositivo</button>
       </div>
+      <div class="foot" id="syncOnFoot" hidden>El mismo token vale para todos tus dispositivos: cópialo aquí y pégalo en la app del otro. Guárdalo solo en sitios tuyos; quien lo tenga puede editar tus Gists.</div>
 
       <h2 class="sec">Copia de seguridad</h2>
       <div class="card">
@@ -1108,40 +1114,76 @@ async function pullGist() {
     else setSync("Sincronizado", true);
   } catch (e) { setSync(e.status === 401 ? "Token caducado: vuelve a conectar" : e.status === 404 ? "No encuentro el Gist: vuelve a conectar" : "Sin conexión con GitHub"); }
 }
+/* limpia lo que se pega: espacios, saltos, caracteres invisibles, comillas, "Bearer " delante */
+const cleanToken = (v) => v.replace(/[\s\u00A0\u200B-\u200D\u2060\uFEFF]/g, "").replace(/^(bearer|token)[:=]?/i, "").replace(/^["'`]+|["'`]+$/g, "");
+const TOKEN_RE = /^(ghp_|github_pat_|gho_|ghu_)[A-Za-z0-9_]{20,}$/;
+function tokErr(msg) { $("okTok").textContent = ""; $("tokErr").textContent = msg; $("tokErr").hidden = !msg; }
 async function connectGist() {
-  const token = $("tok").value.trim(); if (!token) { $("tok").focus(); return; }
-  $("connect").disabled = true; $("okTok").textContent = "Conectando…";
+  const token = cleanToken($("tok").value); tokErr("");
+  if (!token) { $("tok").focus(); return; }
+  if (!TOKEN_RE.test(token)) {
+    return tokErr(`Eso no parece un token de GitHub (tiene ${token.length} caracteres y empieza por «${token.slice(0, 4)}…»). Los tokens empiezan por ghp_ o github_pat_. Si el campo se ha rellenado solo con una contraseña guardada, bórralo y pega el token.`);
+  }
+  $("connect").disabled = true; $("okTok").textContent = "Comprobando…";
+  // 1) ¿GitHub acepta el token? ¿de quién es? ¿tiene el permiso gist?
+  let login = "";
+  try {
+    const r = await fetch("https://api.github.com/user", {cache: "no-store", headers: {Accept: "application/vnd.github+json", Authorization: "Bearer " + token, "X-GitHub-Api-Version": "2022-11-28"}});
+    if (r.status === 401) { $("connect").disabled = false; return tokErr("GitHub dice que ese token no es válido: está mal copiado, ha caducado o se ha borrado. Crea uno nuevo y cópialo con el botón de copiar que hay a su lado en GitHub (solo se muestra una vez)."); }
+    if (!r.ok) { $("connect").disabled = false; return tokErr(`GitHub respondió con un error (${r.status}). Prueba otra vez en un momento.`); }
+    login = (await r.json()).login || "";
+    const scopes = r.headers.get("x-oauth-scopes");
+    if (token.startsWith("ghp_") && scopes !== null && !scopes.split(/,\s*/).includes("gist")) {
+      $("connect").disabled = false;
+      return tokErr(`El token es válido (cuenta @${login}) pero no tiene el permiso «gist». Créalo otra vez con el enlace de arriba: la casilla gist ya viene marcada.`);
+    }
+  } catch (e) { $("connect").disabled = false; return tokErr("No pude conectar con GitHub. Revisa la conexión a internet."); }
+  $("okTok").textContent = "Conectando…";
   try {
     // si ya hay un Gist de Mi mundo en la cuenta (por ejemplo desde otro dispositivo), se reutiliza
     const list = await gh("/gists?per_page=100", {}, token);
     const found = list.find((g) => g.files && g.files[GFILE]);
     if (found) {
-      gist = {id: found.id, token, url: found.html_url};
+      gist = {id: found.id, token, url: found.html_url, login};
       const d = await readGistFile(await gh(`/gists/${found.id}`, {}, token));
       if (d && Array.isArray(d.cities) && (+d.updated || 0) > updated) { cities = clean(d.cities); updated = +d.updated; saveLocal(); render(); }
       else { LS("been-gist", JSON.stringify(gist)); await pushGist(); }
     } else {
       if (!updated) updated = Date.now();
       const g = await gh("/gists", {method: "POST", body: JSON.stringify({description: "Mi mundo — mis países y ciudades (lo lee el widget)", public: false, files: {[GFILE]: {content: gistDoc()}}})}, token);
-      gist = {id: g.id, token, url: g.html_url};
+      gist = {id: g.id, token, url: g.html_url, login};
     }
     gist.at = Date.now(); LS("been-gist", JSON.stringify(gist)); LS("been-dirty", null);
     $("tok").value = ""; $("okTok").textContent = ""; setSync("Sincronizado", true); syncUI();
     toast("Conectado. Ahora copia el código del widget");
   } catch (e) {
-    $("okTok").textContent = e.status === 401 ? "Ese token no vale" : e.status === 403 || e.status === 404 ? "Al token le falta el permiso gist" : "No pude conectar con GitHub";
+    gist = null; LS("been-gist", null);
+    tokErr(e.status === 403 || e.status === 404
+      ? `El token (cuenta @${login}) no puede crear Gists. Si es de los nuevos (github_pat_…), en «Account permissions → Gists» elige «Read and write»; o crea uno con el enlace de arriba, que ya lleva el permiso.`
+      : e.status === 401 ? "GitHub ha rechazado el token al guardar. Crea uno nuevo." : "No pude conectar con GitHub. Revisa la conexión a internet.");
   }
   $("connect").disabled = false;
 }
 function syncUI() {
-  $("syncOff").hidden = !!gist; $("syncOn").hidden = !gist;
+  $("syncOff").hidden = !!gist; $("syncOn").hidden = !gist; $("syncOnFoot").hidden = !gist;
   $("codeNote").hidden = !!gist;
   if (gist) {
     $("gistLink").href = gist.url || `https://gist.github.com/${gist.id}`;
-    $("syncWhen").textContent = gist.at ? "Última subida: " + new Date(gist.at).toLocaleString("es", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}) : "";
+    $("syncWhen").textContent = (gist.login ? "@" + gist.login + " · " : "") + (gist.at ? "Última subida: " + new Date(gist.at).toLocaleString("es", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}) : "");
   }
 }
 $("connect").onclick = connectGist;
+// el mismo token sirve en todos tus dispositivos: se copia y se pega en la app del otro
+$("copyTok").onclick = async () => {
+  if (!gist) return;
+  try { await navigator.clipboard.writeText(gist.token); $("okCopyTok").textContent = "Copiado ✓"; toast("Token copiado. En el otro dispositivo toca «Pegar» y «Conectar»"); }
+  catch (e) { $("okCopyTok").textContent = "No pude copiar"; }
+  setTimeout(() => ($("okCopyTok").textContent = ""), 4000);
+};
+$("pasteTok").onclick = async () => {
+  try { $("tok").value = cleanToken(await navigator.clipboard.readText()); tokErr(""); $("okTok").textContent = $("tok").value ? ` Pegado (${$("tok").value.length} caracteres)` : ""; }
+  catch (e) { $("tok").focus(); tokErr("No pude leer el portapapeles: mantén pulsado el campo y elige Pegar."); }
+};
 $("tok").addEventListener("keydown", (e) => { if (e.key === "Enter") connectGist(); });
 $("disconnect").onclick = () => { gist = null; LS("been-gist", null); LS("been-dirty", null); syncUI(); setSync("Guardado en este dispositivo"); toast("Desconectado. El Gist sigue en GitHub"); };
 addEventListener("online", () => { if (LS("been-dirty")) pushGist(); });
