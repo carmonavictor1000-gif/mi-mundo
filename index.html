@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>Mi mundo</title>
+<meta name="description" content="Los países y ciudades donde he estado.">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mi mundo">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<!-- Nunito solo se descarga si el sistema no tiene SF Pro Rounded (ui-rounded) -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap">
+<style>
+/* Estilo iOS: SF Pro Rounded, materiales translúcidos, listas agrupadas.
+   Se mantiene la identidad: celeste sobre blanco, puntos rojos enanos, ⭐ para maravillas. */
+:root{
+  color-scheme:light dark;
+  --font:ui-rounded,"SF Pro Rounded","Nunito",-apple-system,system-ui,sans-serif;
+  --label:light-dark(#000,#fff);
+  --label2:light-dark(rgba(60,60,67,.6),rgba(235,235,245,.6));
+  --label3:light-dark(rgba(60,60,67,.3),rgba(235,235,245,.3));
+  --sep:light-dark(rgba(60,60,67,.18),rgba(84,84,88,.55));
+  --fill:light-dark(rgba(118,118,128,.12),rgba(118,118,128,.24));
+  --card:light-dark(#fff,#1c1c1e);
+  --cardHi:light-dark(#f2f2f7,#2c2c2e);
+  --sheet:light-dark(rgba(242,242,247,.82),rgba(22,22,24,.8));
+  --glass:light-dark(rgba(255,255,255,.72),rgba(44,44,46,.68));
+  --accent:light-dark(#1a8fd6,#5cc0f5);
+  --vis:light-dark(#7cc8f2,#4aa8de);
+  --red:light-dark(#ff3b30,#ff453a);
+  --gold:#ffc400;
+  --shadow:0 10px 40px rgba(0,0,0,.14),0 1px 3px rgba(0,0,0,.08);
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);
+  --spring:cubic-bezier(.32,.72,0,1);
+}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{font:17px/1.35 var(--font);color:var(--label);background:light-dark(#e9eef3,#000);-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
+button,input,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button{border:0;background:none;cursor:pointer;padding:0}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:10px}
+.num{font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
+.glass{background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);box-shadow:var(--shadow)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- mapa ---------- */
+#map{position:fixed;inset:0}
+#map canvas{outline:none}
+.maplibregl-ctrl-attrib{font:11px var(--font)!important;background:var(--glass)!important;color:var(--label2)}
+.maplibregl-ctrl-attrib a{color:var(--label2)!important}
+.maplibregl-ctrl-top-left{top:calc(var(--st) + 6px)}
+.ctrls{position:fixed;right:12px;top:calc(var(--st) + 12px);display:flex;flex-direction:column;border-radius:14px;overflow:hidden;z-index:5}
+.ctrls button{width:46px;height:46px;display:grid;place-items:center;color:var(--accent)}
+.ctrls button+button{border-top:.5px solid var(--sep)}
+.ctrls button:active{background:var(--fill)}
+.ctrls svg{width:22px;height:22px}
+#pinbar{position:fixed;left:50%;top:calc(var(--st) + 12px);transform:translate(-50%,-160%);transition:transform .45s var(--spring);z-index:8;border-radius:18px;padding:10px 10px 10px 16px;display:flex;gap:12px;align-items:center;font-size:15px;font-weight:600;max-width:calc(100vw - 90px)}
+#pinbar.on{transform:translate(-50%,0)}
+#pinbar button{background:var(--fill);border-radius:12px;padding:8px 12px;font-size:15px;font-weight:600;color:var(--accent);white-space:nowrap}
+.maplibregl-popup-content{font:600 15px var(--font);color:var(--label);background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);border-radius:14px;padding:9px 14px;box-shadow:var(--shadow)}
+.maplibregl-popup-content small{display:block;font-weight:500;font-size:13px;color:var(--label2)}
+.maplibregl-popup-tip{display:none}
+.pulse{width:14px;height:14px;border-radius:50%;background:var(--red);border:2px solid #fff;box-shadow:0 0 0 0 rgba(255,59,48,.6);animation:pulse 1.4s ease-out 2}
+@keyframes pulse{0%{transform:scale(.4);box-shadow:0 0 0 0 rgba(255,59,48,.55)}35%{transform:scale(1.25)}100%{transform:scale(1);box-shadow:0 0 0 22px rgba(255,59,48,0)}}
+
+/* ---------- hoja inferior (iPhone) / panel lateral (pantalla grande) ---------- */
+#sheet{position:fixed;left:0;right:0;bottom:0;height:300px;z-index:7;display:flex;flex-direction:column;border-radius:22px 22px 0 0;background:var(--sheet);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px);box-shadow:0 -1px 0 var(--sep),0 -10px 40px rgba(0,0,0,.12);will-change:height}
+#sheet.anim{transition:height .5s var(--spring)}
+.handle{flex:none;padding:6px 16px 0;touch-action:none;cursor:grab}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--label3);margin:0 auto 8px}
+.head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:2px 4px 10px}
+h1{font-size:30px;font-weight:800;letter-spacing:-.035em;margin:0;line-height:1.1}
+#sync{font-size:13px;color:var(--label2);white-space:nowrap;display:flex;align-items:center;gap:5px}
+#sync::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--label3)}
+#sync.ok::before{background:#34c759}
+.searchrow{display:flex;align-items:center;gap:10px;padding:0 4px 12px}
+.search{flex:1;display:flex;align-items:center;gap:6px;background:var(--fill);border-radius:12px;height:40px;padding:0 10px;color:var(--label2)}
+.search svg{width:18px;height:18px;flex:none}
+#q{flex:1;border:0;background:none;outline:none;font-size:17px;height:100%;color:var(--label)}
+#q::placeholder{color:var(--label2)}
+#q::-webkit-search-cancel-button{-webkit-appearance:none}
+#qx{display:none;width:20px;height:20px;border-radius:50%;background:var(--label3);color:var(--card);font-size:13px;font-weight:800;line-height:20px;text-align:center;flex:none}
+.searching #qx{display:block}
+#qcancel{display:none;color:var(--accent);font-size:17px;white-space:nowrap}
+.searching #qcancel{display:block}
+.searching #sync{visibility:hidden}
+.body{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 16px calc(28px + var(--sb))}
+.searching .main{display:none}
+.results{display:none}
+.searching .results{display:block}
+
+/* tarjetas y listas agrupadas */
+.card{background:var(--card);border-radius:16px;overflow:hidden}
+.sec{margin:22px 4px 8px;font-size:20px;font-weight:700;letter-spacing:-.02em;display:flex;justify-content:space-between;align-items:baseline}
+.sec small{font-size:15px;font-weight:500;color:var(--label2)}
+.foot{font-size:13px;color:var(--label2);margin:8px 6px 0}
+.row{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 16px;position:relative;width:100%;text-align:left}
+.row+.row::before,.row+li .row::before,li+li>.row::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+button.row:active,.row.tap:active{background:var(--cardHi)}
+.row .t{flex:1}
+.row .r{color:var(--label2);font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.row .ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none;font-size:17px}
+ul{list-style:none;margin:0;padding:0}
+
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:14px 4px}
+.stat{text-align:center;padding:0 4px}
+.stat+.stat{border-left:.5px solid var(--sep)}
+.stat .num{font-size:30px}
+.stat .num.hit{color:var(--accent)}
+.stat .lb{font-size:11px;color:var(--label2);margin-top:5px;font-weight:600;text-transform:uppercase;letter-spacing:.02em}
+
+.ct{display:block;padding:12px 16px}
+.ct .top{display:flex;justify-content:space-between;font-size:16px;font-weight:600}
+.ct .top span{color:var(--label2);font-weight:500;font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:3px;background:var(--fill);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--vis);border-radius:3px;transition:width .8s var(--spring)}
+.ct+.ct{border-top:.5px solid var(--sep);margin-left:16px;padding-left:0}
+
+.cg{margin-top:10px}
+.cgh{display:flex;justify-content:space-between;align-items:baseline;padding:14px 6px 6px;font-size:13px;color:var(--label2);text-transform:uppercase;letter-spacing:.03em;font-weight:600}
+.cgh b{font-size:15px;color:var(--label);text-transform:none;letter-spacing:-.01em;font-weight:700}
+.cgh em{font-style:normal;font-weight:500;font-size:13px;color:var(--label2);margin-left:6px}
+.del{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--label3);flex:none;margin-right:-6px}
+.del:hover,.del:active{color:var(--red);background:var(--fill)}
+.del svg{width:18px;height:18px}
+.dotmini{width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--card),0 0 0 2.5px var(--sep);flex:none}
+.empty{color:var(--label2);padding:18px;text-align:center}
+
+.sug .t small{display:block;color:var(--label2);font-size:14px}
+.sug .done{color:var(--accent);font-size:14px;font-weight:600}
+
+.steps{counter-reset:s}
+.steps li{counter-increment:s;padding:12px 16px 12px 54px;position:relative;font-size:15px;color:var(--label2)}
+.steps li b{color:var(--label);font-weight:600}
+.steps li::after{content:counter(s);position:absolute;left:16px;top:12px;width:26px;height:26px;border-radius:50%;background:var(--vis);color:#fff;font-weight:800;font-size:14px;display:grid;place-items:center}
+.steps li+li::before{content:"";position:absolute;top:0;left:54px;right:0;border-top:.5px solid var(--sep)}
+.steps a{color:var(--accent);font-weight:600;text-decoration:none}
+.field{display:block;width:100%;margin-top:10px;height:40px;border-radius:10px;border:0;background:var(--fill);padding:0 12px;font-size:16px;color:var(--label);outline:none}
+.field:focus{box-shadow:0 0 0 2px var(--accent)}
+[hidden]{display:none!important}
+.btn{display:inline-flex;align-items:center;justify-content:center;margin-top:10px;height:40px;padding:0 16px;border-radius:12px;background:var(--accent);color:#fff;font-weight:700;font-size:15px}
+.btn.alt{background:var(--fill);color:var(--accent)}
+.btn:active{opacity:.7}
+.ok{color:#34c759;font-size:14px;font-weight:600;margin-left:8px}
+code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--fill);padding:2px 6px;border-radius:6px;color:var(--label)}
+#code{display:none}
+
+#toast{white-space:nowrap;position:fixed;left:50%;top:calc(var(--st) + 12px);transform:translate(-50%,-180%);transition:transform .5s var(--spring);z-index:9;border-radius:22px;padding:8px 8px 8px 16px;display:flex;gap:10px;align-items:center;font-size:15px;font-weight:600;max-width:calc(100vw - 24px)}
+#toast.on{transform:translate(-50%,0)}
+#undo{color:var(--accent);font-weight:700;padding:6px 10px;border-radius:14px}
+#undo:active{background:var(--fill)}
+
+/* pantalla grande: panel flotante a la izquierda, como Mapas en el Mac */
+@media (min-width:760px){
+  #sheet{left:12px;top:12px;bottom:12px;right:auto;width:380px;height:auto!important;border-radius:22px;box-shadow:var(--shadow)}
+  .handle{cursor:default;padding-top:14px}
+  .grab{display:none}
+  #toast,#pinbar{left:calc(50% + 196px)}
+}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Mapa del mundo con los países y ciudades visitados"></div>
+
+<div class="ctrls glass">
+  <button id="fit" type="button" aria-label="Ver mis ciudades" title="Ver mis ciudades"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.7 3.3a1 1 0 0 0-1.1-.2l-16 7a1 1 0 0 0 .1 1.9l6.6 2 2 6.6a1 1 0 0 0 1.9.1l7-16a1 1 0 0 0-.5-1.4Z"/></svg></button>
+  <button id="world" type="button" aria-label="Ver el mundo entero" title="Ver el mundo entero"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9S14.6 18.4 12 21M12 3C9.4 5.6 8.2 8.6 8.2 12s1.2 6.4 3.8 9"/></svg></button>
+  <button id="proj" type="button" aria-label="Cambiar entre globo y mapa plano" title="Globo / plano"><span id="projTxt" style="font-weight:800;font-size:14px">2D</span></button>
+</div>
+<div id="pinbar" class="glass"><span id="pintxt">Toca el mapa donde está la ciudad</span><button id="pincancel" type="button">Cancelar</button></div>
+<div id="toast" class="glass" role="status"><span id="toastTxt"></span><button id="undo" type="button">Deshacer</button></div>
+
+<section id="sheet" aria-label="Mi mundo">
+  <div class="handle" id="handle">
+    <div class="grab"></div>
+    <div class="head"><h1>Mi mundo</h1><span id="sync">Cargando…</span></div>
+    <div class="searchrow">
+      <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg>
+        <input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Añadir ciudad" aria-label="Buscar ciudad">
+        <button id="qx" type="button" aria-label="Borrar búsqueda">×</button></label>
+      <button id="qcancel" type="button">Cancelar</button>
+    </div>
+  </div>
+  <div class="body" id="body">
+    <div class="results">
+      <ul class="card sug" id="sugg"></ul>
+      <div class="foot" id="dataNote">Cargando el buscador de ciudades…</div>
+    </div>
+    <div class="main">
+      <div class="card stats">
+        <div class="stat"><div class="num hit" id="sCountries">0</div><div class="lb">países</div></div>
+        <div class="stat"><div class="num" id="sPct">0%</div><div class="lb">del mundo</div></div>
+        <div class="stat"><div class="num" id="sCities">0</div><div class="lb">ciudades</div></div>
+        <div class="stat"><div class="num" id="sConts">0</div><div class="lb">continentes</div></div>
+      </div>
+      <div class="foot" id="sFoot">Sobre 195 países reconocidos.</div>
+
+      <h2 class="sec">Continentes</h2>
+      <div class="card" id="conts"></div>
+
+      <h2 class="sec" id="listTitle">Donde he estado</h2>
+      <div id="list"></div>
+
+      <h2 class="sec">Sincronización</h2>
+      <div class="card" id="syncOff">
+        <div class="row" style="display:block;padding:14px 16px;color:var(--label2);font-size:15px">
+          Tus ciudades se guardan en un <b style="color:var(--label)">Gist secreto</b> de tu cuenta de GitHub. Así el widget se actualiza solo y la app tiene los mismos datos en el iPhone y en el ordenador.
+        </div>
+        <ol class="steps" style="margin:0;padding:0">
+          <li><b>Crea un token</b> en GitHub con el permiso <code>gist</code> (nada más).<br><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Mi%20mundo" target="_blank" rel="noopener">Crear token en GitHub</a></li>
+          <li><b>Pégalo aquí.</b> Se queda guardado solo en este dispositivo.
+            <input id="tok" class="field" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_…" aria-label="Token de GitHub">
+            <button class="btn" id="connect" type="button">Conectar</button><span class="ok" id="okTok"></span></li>
+        </ol>
+      </div>
+      <div class="card" id="syncOn" hidden>
+        <div class="row"><span class="ic" style="background:#34c759;color:#fff">✓</span><span class="t">Conectado a GitHub<small id="syncWhen" style="display:block;color:var(--label2);font-size:14px"></small></span></div>
+        <a class="row tap" id="gistLink" href="#" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none">Ver los datos en GitHub</a>
+        <button class="row" id="disconnect" type="button" style="color:var(--red)">Desconectar este dispositivo</button>
+      </div>
+
+      <h2 class="sec">Copia de seguridad</h2>
+      <div class="card">
+        <button class="row" id="importBtn" type="button" style="color:var(--accent)">Importar copia…<span class="r">mis-ciudades.json</span></button>
+        <button class="row" id="exportBtn" type="button" style="color:var(--accent)">Exportar copia</button>
+      </div>
+      <input id="importFile" type="file" accept=".json,application/json" hidden>
+      <div class="foot">Al importar se añaden las ciudades que falten; no se borra nada.</div>
+
+      <h2 class="sec">Widget para el iPhone</h2>
+      <ol class="card steps">
+        <li><b>Instala Scriptable</b> (gratis). <a href="https://apps.apple.com/app/scriptable/id1405459188">Abrir en el App Store</a></li>
+        <li><b>Crea el script.</b> Copia el código, abre Scriptable, toca <b>+</b>, pégalo y llámalo <code>Been</code>. <span id="codeNote">Conecta antes la sincronización: el código ya lleva dentro la dirección de tus datos.</span><br>
+          <button class="btn" id="copyCode" type="button">Copiar código del widget</button><span class="ok" id="okCode"></span></li>
+        <li><b>Añade el widget.</b> Mantén pulsada la pantalla de inicio → <b>+</b> → Scriptable → elige tamaño → toca el widget y en <b>Script</b> elige <code>Been</code>.</li>
+      </ol>
+      <div class="foot">Con la sincronización conectada, el widget se actualiza solo (iOS lo refresca cada 15–30 minutos; ejecutar <code>Been</code> lo fuerza). Sin conexión a GitHub aún puedes <button id="copyData" type="button" style="color:var(--accent);font-weight:600;font-size:13px">copiar los datos a mano</button> y ejecutar <code>Been</code>.<span class="ok" id="okData"></span></div>
+      <div class="foot">Para tener esta app en la pantalla de inicio: en Safari, Compartir → Añadir a pantalla de inicio.</div>
+    </div>
+  </div>
+</section>
+<textarea id="code" readonly>// Mi mundo — widget estilo Been para Scriptable
+// 1) En la app, conecta la sincronización con GitHub y toca «Copiar código del widget».
+// 2) Pega este script en Scriptable y llámalo "Been".
+// 3) Añade un widget de Scriptable a la pantalla de inicio y elige "Been".
+// El widget lee tus datos del Gist cada vez que iOS lo refresca. Sin red, usa la última copia.
+// (También se puede poner el id del Gist en el campo «Parameter» del widget.)
+
+const GIST_ID = "";
+const GFILE = "mi-mundo.json";
+
+const fm = FileManager.local();
+const DIR = fm.documentsDirectory();
+const DATA = fm.joinPath(DIR, "been-data.json");
+const GEO = fm.joinPath(DIR, "been-world-110m.json");
+const TOTAL = 195;
+const dark = Device.isUsingDarkAppearance();
+const C = dark
+  ? { bg: "#1c1c1e", land: "#2c3036", visited: "#4aa8de", ink: "#ffffff", sub: "#8e8e93", accent: "#5cc0f5" }
+  : { bg: "#ffffff", land: "#e8eef3", visited: "#7cc8f2", ink: "#000000", sub: "#8a8a8e", accent: "#1a8fd6" };
+// letra redondeada, como la app (SF Pro Rounded)
+const F = {
+  heavy: (s) =&gt; Font.heavyRoundedSystemFont(s),
+  bold: (s) =&gt; Font.boldRoundedSystemFont(s),
+  semi: (s) =&gt; Font.semiboldRoundedSystemFont(s),
+  med: (s) =&gt; Font.mediumRoundedSystemFont(s),
+};
+const col = (h) =&gt; new Color(h);
+
+function importClipboard() {
+  const t = Pasteboard.paste();
+  if (t &amp;&amp; t.startsWith("BEEN1:")) {
+    return JSON.parse(t.slice(6));
+  }
+  return null;
+}
+
+function loadData() {
+  return fm.fileExists(DATA) ? JSON.parse(fm.readString(DATA)) : null;
+}
+
+// Lee los datos del Gist que escribe la app. Si falla (sin red), devuelve null y se usa la copia.
+async function loadRemote() {
+  const param = (args.widgetParameter || "").trim();
+  const id = /^[0-9a-f]{20,40}$/i.test(param) ? param : GIST_ID;
+  if (!id) return null;
+  try {
+    const r = new Request(`https://api.github.com/gists/${id}`);
+    r.headers = { Accept: "application/vnd.github+json", "User-Agent": "mi-mundo-widget" };
+    r.timeoutInterval = 12;
+    const g = await r.loadJSON();
+    const f = g &amp;&amp; g.files &amp;&amp; g.files[GFILE];
+    if (!f) return null;
+    const txt = f.truncated ? await new Request(f.raw_url).loadString() : f.content;
+    const d = JSON.parse(txt);
+    if (!d || !d.widget || !Array.isArray(d.widget.c)) return null;
+    fm.writeString(DATA, JSON.stringify(d.widget));
+    return d.widget;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function loadGeo() {
+  if (fm.fileExists(GEO)) return JSON.parse(fm.readString(GEO));
+  const r = new Request("https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json");
+  const j = await r.loadJSON();
+  fm.writeString(GEO, JSON.stringify(j));
+  return j;
+}
+
+// TopoJSON -&gt; lista de países con anillos de coordenadas [lon, lat]
+function decode(topo) {
+  const [sx, sy] = topo.transform.scale, [tx, ty] = topo.transform.translate;
+  const arcs = topo.arcs.map((a) =&gt; {
+    let x = 0, y = 0;
+    return a.map((p) =&gt; { x += p[0]; y += p[1]; return [x * sx + tx, y * sy + ty]; });
+  });
+  const arc = (i) =&gt; (i &lt; 0 ? arcs[~i].slice().reverse() : arcs[i]);
+  const ring = (r) =&gt; {
+    const pts = [];
+    r.forEach((i) =&gt; { const a = arc(i); pts.push(...(pts.length ? a.slice(1) : a)); });
+    return pts;
+  };
+  const out = [];
+  for (const g of topo.objects.countries.geometries) {
+    const polys = g.type === "Polygon" ? [g.arcs] : g.type === "MultiPolygon" ? g.arcs : [];
+    const id = parseInt(g.id, 10), rules = SPLIT[id], byId = {};
+    for (const p of polys) {
+      const rings = p.map(ring);
+      let to = id;
+      if (rules) {
+        const r = rings[0]; let x = 0, y = 0;
+        for (const q of r) { x += q[0]; y += q[1]; }
+        x /= r.length; y /= r.length;
+        const hit = rules.find(([, a, b, c, d]) =&gt; x &gt;= a &amp;&amp; x &lt;= c &amp;&amp; y &gt;= b &amp;&amp; y &lt;= d);
+        if (hit) to = hit[0];
+      }
+      (byId[to] = byId[to] || []).push(...rings);
+    }
+    for (const k in byId) out.push({ id: +k, rings: byId[k] });
+  }
+  // Marruecos trae dentro parte del Sáhara Occidental: se corta por 27°40' N y el sur pasa al Sáhara
+  const ma = out.find((c) =&gt; c.id === 504), eh = out.find((c) =&gt; c.id === 732);
+  if (ma) {
+    const south = ma.rings.map((r) =&gt; clipRing(r, 27.667, false)).filter(Boolean);
+    ma.rings = ma.rings.map((r) =&gt; clipRing(r, 27.667, true)).filter(Boolean);
+    if (eh) eh.rings.push(...south); else out.push({ id: 732, rings: south });
+  }
+  return out;
+}
+
+function clipRing(r, lat, keepNorth) {
+  const inside = (p) =&gt; (keepNorth ? p[1] &gt;= lat : p[1] &lt;= lat), out = [];
+  for (let i = 0; i &lt; r.length; i++) {
+    const a = r[i], b = r[(i + 1) % r.length], ia = inside(a), ib = inside(b);
+    if (ia) out.push(a);
+    if (ia !== ib) { const t = (lat - a[1]) / (b[1] - a[1]); out.push([a[0] + t * (b[0] - a[0]), lat]); }
+  }
+  return out.length &gt; 2 ? out : null;
+}
+
+// Territorios de ultramar que el mapa trae pegados a su país; se separan para no pintarlos
+// al visitar el país (y viceversa). [id nuevo, lon0, lat0, lon1, lat1] — igual que en la app.
+const SPLIT = {
+  250: [[254, -55, 2, -51, 6.5], [312, -62, 15.8, -60.8, 16.6], [474, -61.4, 14.3, -60.7, 15], [638, 55, -21.5, 56, -20.7], [175, 44.8, -13.2, 45.4, -12.5]],
+  528: [[535, -69, 11.5, -62.5, 18]],
+  578: [[744, 8, 74, 36, 81.5], [744, -9.5, 70.5, -7.5, 71.5]],
+  554: [[772, -173, -10, -171, -8]],
+};
+
+function drawMap(W, H, countries, data) {
+  const LO0 = -170, LO1 = 190, LA0 = 83, LA1 = -57;
+  const dc = new DrawContext();
+  dc.size = new Size(W, H);
+  dc.opaque = false;
+  dc.respectScreenScale = true;
+  const s = Math.min(W / (LO1 - LO0), H / (LA0 - LA1));
+  const ox = (W - (LO1 - LO0) * s) / 2, oy = (H - (LA0 - LA1) * s) / 2;
+  const P = (lon, lat) =&gt; new Point(ox + (lon - LO0) * s, oy + (LA0 - lat) * s);
+  const visited = new Set((data ? data.v : []).map(Number));
+  for (const c of countries) {
+    if (c.id === 10) continue; // fuera la Antártida
+    const path = new Path();
+    for (const r of c.rings) {
+      if (r.length &lt; 3) continue;
+      // anillos que cruzan el antimeridiano (Rusia, Fiyi): pasa el lado oeste a &gt;180
+      const xs = r.map((p) =&gt; p[0]);
+      const wrap = Math.max(...xs) - Math.min(...xs) &gt; 180;
+      const all = !wrap &amp;&amp; Math.max(...xs) &lt; LO0;
+      const X = (lon) =&gt; (wrap &amp;&amp; lon &lt; 0) || all ? lon + 360 : lon;
+      path.move(P(X(r[0][0]), r[0][1]));
+      for (let i = 1; i &lt; r.length; i++) path.addLine(P(X(r[i][0]), r[i][1]));
+      path.closeSubpath();
+    }
+    dc.addPath(path);
+    dc.setFillColor(col(visited.has(c.id) ? C.visited : C.land));
+    dc.fillPath();
+  }
+  // puntitos rojos en cada ciudad
+  const h = Math.max(7, W / 40);
+  const all = (data ? data.c : []).map((c) =&gt; ({ p: P(c[2] &lt; LO0 ? c[2] + 360 : c[2], c[1]), w: c[6] || 0 }));
+  const r = Math.max(1.4, h * 0.16);
+  for (const o of all.filter((o) =&gt; !o.w)) {
+    dc.setFillColor(new Color("#ffffff"));
+    dc.fillEllipse(new Rect(o.p.x - r - 0.8, o.p.y - r - 0.8, (r + 0.8) * 2, (r + 0.8) * 2));
+    dc.setFillColor(new Color("#ff3b30"));
+    dc.fillEllipse(new Rect(o.p.x - r, o.p.y - r, r * 2, r * 2));
+  }
+  // maravillas del mundo: estrella ⭐ centrada en el sitio
+  for (const o of all.filter((o) =&gt; o.w)) {
+    const R = h * 0.5, ri = R * 0.45, st = new Path(), pts = [];
+    for (let i = 0; i &lt; 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? ri : R;
+      pts.push(new Point(o.p.x + rr * Math.cos(a), o.p.y + rr * Math.sin(a)));
+    }
+    st.addLines(pts);
+    st.closeSubpath();
+    dc.addPath(st);
+    dc.setFillColor(new Color("#ffc400"));
+    dc.fillPath();
+    dc.addPath(st);
+    dc.setStrokeColor(new Color("#ffffff"));
+    dc.setLineWidth(Math.max(0.6, h * 0.05));
+    dc.strokePath();
+  }
+  return dc.getImage();
+}
+
+function stat(stack, value, label, size) {
+  const s = stack.addStack();
+  s.layoutVertically();
+  const v = s.addText(String(value));
+  v.font = F.heavy(size);
+  v.textColor = col(C.ink);
+  v.minimumScaleFactor = 0.6;
+  const l = s.addText(label);
+  l.font = F.med(Math.max(10, size * 0.42));
+  l.textColor = col(C.sub);
+  l.lineLimit = 1;
+}
+
+async function build(family, data) {
+  const w = new ListWidget();
+  w.backgroundColor = col(C.bg);
+  w.url = "scriptable:///run/Been";
+  w.refreshAfterDate = new Date(Date.now() + 20 * 60 * 1000); // pedir a iOS refrescar en ~20 min
+  if (!data || !data.c.length) {
+    w.setPadding(14, 14, 14, 14);
+    const t = w.addText("Mi mundo");
+    t.font = F.heavy(18);
+    t.textColor = col(C.ink);
+    w.addSpacer(6);
+    const s = w.addText(GIST_ID ? "No pude leer tus datos. Revisa la conexión." : "Abre Mi mundo, conecta la sincronización y copia otra vez el código del widget.");
+    s.font = F.med(12);
+    s.textColor = col(C.sub);
+    return w;
+  }
+  let countries = [];
+  try { countries = decode(await loadGeo()); } catch (e) { /* sin red: solo números */ }
+  const n = data.n, pct = Math.round((n / TOTAL) * 100), cities = data.c.length;
+
+  if (family === "small") {
+    w.setPadding(12, 12, 12, 12);
+    if (countries.length) {
+      const img = w.addImage(drawMap(260, 104, countries, data));
+      img.imageSize = new Size(130, 52);
+      img.centerAlignImage();
+      w.addSpacer();
+    }
+    const big = w.addText(`${n}`);
+    big.font = F.heavy(34);
+    big.textColor = col(C.ink);
+    const l = w.addText(`países · ${pct}% del mundo`);
+    l.font = F.med(11);
+    l.textColor = col(C.sub);
+    const l2 = w.addText(`${cities} ciudades`);
+    l2.font = F.med(11);
+    l2.textColor = col(C.accent);
+    return w;
+  }
+
+  const large = family === "large";
+  w.setPadding(12, 14, 12, 14);
+  if (countries.length) {
+    const img = w.addImage(drawMap(640, large ? 260 : 224, countries, data));
+    img.imageSize = new Size(320, large ? 130 : 112);
+    img.centerAlignImage();
+  }
+  w.addSpacer();
+  const row = w.addStack();
+  row.centerAlignContent();
+  stat(row, n, "países", large ? 28 : 22);
+  row.addSpacer();
+  stat(row, `${pct}%`, "del mundo", large ? 28 : 22);
+  row.addSpacer();
+  stat(row, cities, "ciudades", large ? 28 : 22);
+  row.addSpacer();
+  stat(row, data.k, "continentes", large ? 28 : 22);
+
+  if (large) {
+    const nw = new Set(data.c.filter((c) =&gt; c[6] === 1).map((c) =&gt; c[0])).size;
+    w.addSpacer(8);
+    const wt = w.addText(`⭐ ${nw} de 7 maravillas del mundo`);
+    wt.font = F.semi(13);
+    wt.textColor = col(C.ink);
+    w.addSpacer(8);
+    const h = w.addText("Últimas ciudades");
+    h.font = F.semi(12);
+    h.textColor = col(C.sub);
+    w.addSpacer(3);
+    const last = data.c.slice().sort((a, b) =&gt; (b[4] || 0) - (a[4] || 0)).slice(0, 4);
+    for (const c of last) {
+      const t = w.addText(`${c[0]} · ${c[5] || c[3]}`);
+      t.font = F.med(14);
+      t.textColor = col(C.ink);
+      t.lineLimit = 1;
+    }
+  }
+  return w;
+}
+
+// ---- arranque ----
+let data = (await loadRemote()) || loadData();
+if (!config.runsInWidget) {
+  // plan B sin sincronización: datos copiados desde la app («copiar los datos a mano»)
+  const imported = importClipboard();
+  // solo si lo copiado es más nuevo que lo que ya hay (no pisar datos del Gist con un portapapeles viejo)
+  if (imported &amp;&amp; (!data || (imported.u || 0) &gt; (data.u || 0))) {
+    fm.writeString(DATA, JSON.stringify(imported));
+    data = imported;
+    try { await loadGeo(); } catch (e) {}
+    const a = new Alert();
+    a.title = "Datos actualizados";
+    a.message = `${imported.c.length} ciudades en ${imported.n} países. El widget se refrescará solo en unos minutos.`;
+    a.addAction("Ver widget");
+    await a.present();
+  }
+}
+const family = config.widgetFamily || "medium";
+const widget = await build(family, data);
+if (config.runsInWidget) {
+  Script.setWidget(widget);
+} else {
+  await widget.presentMedium();
+}
+Script.complete();
+</textarea>
+
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script>
+{
+const CO = {"AD":[20,"EU"],"AE":[784,"AS"],"AF":[4,"AS"],"AG":[28,"NA"],"AI":[660,"NA"],"AL":[8,"EU"],"AM":[51,"AS"],"AO":[24,"AF"],"AQ":[10,"AN"],"AR":[32,"SA"],"AS":[16,"OC"],"AT":[40,"EU"],"AU":[36,"OC"],"AW":[533,"NA"],"AX":[248,"EU"],"AZ":[31,"AS"],"BA":[70,"EU"],"BB":[52,"NA"],"BD":[50,"AS"],"BE":[56,"EU"],"BF":[854,"AF"],"BG":[100,"EU"],"BH":[48,"AS"],"BI":[108,"AF"],"BJ":[204,"AF"],"BL":[652,"NA"],"BM":[60,"NA"],"BN":[96,"AS"],"BO":[68,"SA"],"BQ":[535,"NA"],"BR":[76,"SA"],"BS":[44,"NA"],"BT":[64,"AS"],"BV":[74,"AN"],"BW":[72,"AF"],"BY":[112,"EU"],"BZ":[84,"NA"],"CA":[124,"NA"],"CC":[166,"AS"],"CD":[180,"AF"],"CF":[140,"AF"],"CG":[178,"AF"],"CH":[756,"EU"],"CI":[384,"AF"],"CK":[184,"OC"],"CL":[152,"SA"],"CM":[120,"AF"],"CN":[156,"AS"],"CO":[170,"SA"],"CR":[188,"NA"],"CU":[192,"NA"],"CV":[132,"AF"],"CW":[531,"NA"],"CX":[162,"OC"],"CY":[196,"EU"],"CZ":[203,"EU"],"DE":[276,"EU"],"DJ":[262,"AF"],"DK":[208,"EU"],"DM":[212,"NA"],"DO":[214,"NA"],"DZ":[12,"AF"],"EC":[218,"SA"],"EE":[233,"EU"],"EG":[818,"AF"],"EH":[732,"AF"],"ER":[232,"AF"],"ES":[724,"EU"],"ET":[231,"AF"],"FI":[246,"EU"],"FJ":[242,"OC"],"FK":[238,"SA"],"FM":[583,"OC"],"FO":[234,"EU"],"FR":[250,"EU"],"GA":[266,"AF"],"GB":[826,"EU"],"GD":[308,"NA"],"GE":[268,"AS"],"GF":[254,"SA"],"GG":[831,"EU"],"GH":[288,"AF"],"GI":[292,"EU"],"GL":[304,"NA"],"GM":[270,"AF"],"GN":[324,"AF"],"GP":[312,"NA"],"GQ":[226,"AF"],"GR":[300,"EU"],"GS":[239,"AN"],"GT":[320,"NA"],"GU":[316,"OC"],"GW":[624,"AF"],"GY":[328,"SA"],"HK":[344,"AS"],"HM":[334,"AN"],"HN":[340,"NA"],"HR":[191,"EU"],"HT":[332,"NA"],"HU":[348,"EU"],"ID":[360,"AS"],"IE":[372,"EU"],"IL":[376,"AS"],"IM":[833,"EU"],"IN":[356,"AS"],"IO":[86,"AS"],"IQ":[368,"AS"],"IR":[364,"AS"],"IS":[352,"EU"],"IT":[380,"EU"],"JE":[832,"EU"],"JM":[388,"NA"],"JO":[400,"AS"],"JP":[392,"AS"],"KE":[404,"AF"],"KG":[417,"AS"],"KH":[116,"AS"],"KI":[296,"OC"],"KM":[174,"AF"],"KN":[659,"NA"],"KP":[408,"AS"],"KR":[410,"AS"],"XK":[0,"EU"],"KW":[414,"AS"],"KY":[136,"NA"],"KZ":[398,"AS"],"LA":[418,"AS"],"LB":[422,"AS"],"LC":[662,"NA"],"LI":[438,"EU"],"LK":[144,"AS"],"LR":[430,"AF"],"LS":[426,"AF"],"LT":[440,"EU"],"LU":[442,"EU"],"LV":[428,"EU"],"LY":[434,"AF"],"MA":[504,"AF"],"MC":[492,"EU"],"MD":[498,"EU"],"ME":[499,"EU"],"MF":[663,"NA"],"MG":[450,"AF"],"MH":[584,"OC"],"MK":[807,"EU"],"ML":[466,"AF"],"MM":[104,"AS"],"MN":[496,"AS"],"MO":[446,"AS"],"MP":[580,"OC"],"MQ":[474,"NA"],"MR":[478,"AF"],"MS":[500,"NA"],"MT":[470,"EU"],"MU":[480,"AF"],"MV":[462,"AS"],"MW":[454,"AF"],"MX":[484,"NA"],"MY":[458,"AS"],"MZ":[508,"AF"],"NA":[516,"AF"],"NC":[540,"OC"],"NE":[562,"AF"],"NF":[574,"OC"],"NG":[566,"AF"],"NI":[558,"NA"],"NL":[528,"EU"],"NO":[578,"EU"],"NP":[524,"AS"],"NR":[520,"OC"],"NU":[570,"OC"],"NZ":[554,"OC"],"OM":[512,"AS"],"PA":[591,"NA"],"PE":[604,"SA"],"PF":[258,"OC"],"PG":[598,"OC"],"PH":[608,"AS"],"PK":[586,"AS"],"PL":[616,"EU"],"PM":[666,"NA"],"PN":[612,"OC"],"PR":[630,"NA"],"PS":[275,"AS"],"PT":[620,"EU"],"PW":[585,"OC"],"PY":[600,"SA"],"QA":[634,"AS"],"RE":[638,"AF"],"RO":[642,"EU"],"RS":[688,"EU"],"RU":[643,"EU"],"RW":[646,"AF"],"SA":[682,"AS"],"SB":[90,"OC"],"SC":[690,"AF"],"SD":[729,"AF"],"SS":[728,"AF"],"SE":[752,"EU"],"SG":[702,"AS"],"SH":[654,"AF"],"SI":[705,"EU"],"SJ":[744,"EU"],"SK":[703,"EU"],"SL":[694,"AF"],"SM":[674,"EU"],"SN":[686,"AF"],"SO":[706,"AF"],"SR":[740,"SA"],"ST":[678,"AF"],"SV":[222,"NA"],"SX":[534,"NA"],"SY":[760,"AS"],"SZ":[748,"AF"],"TC":[796,"NA"],"TD":[148,"AF"],"TF":[260,"AN"],"TG":[768,"AF"],"TH":[764,"AS"],"TJ":[762,"AS"],"TK":[772,"OC"],"TL":[626,"OC"],"TM":[795,"AS"],"TN":[788,"AF"],"TO":[776,"OC"],"TR":[792,"AS"],"TT":[780,"NA"],"TV":[798,"OC"],"TW":[158,"AS"],"TZ":[834,"AF"],"UA":[804,"EU"],"UG":[800,"AF"],"UM":[581,"OC"],"US":[840,"NA"],"UY":[858,"SA"],"UZ":[860,"AS"],"VA":[336,"EU"],"VC":[670,"NA"],"VE":[862,"SA"],"VG":[92,"NA"],"VI":[850,"NA"],"VN":[704,"AS"],"VU":[548,"OC"],"WF":[876,"OC"],"WS":[882,"OC"],"YE":[887,"AS"],"YT":[175,"AF"],"ZA":[710,"AF"],"ZM":[894,"AF"],"ZW":[716,"AF"],"CS":[891,"EU"],"AN":[530,"NA"]}; // ISO2 -> [isonumeric, continente]
+const NUM2ISO = {}; for (const k in CO) NUM2ISO[CO[k][0]] = k;
+const CONT = {EU:["Europa",44,"🇪🇺"],AS:["Asia",48,"🌏"],AF:["África",54,"🌍"],NA:["América del Norte",23,"🌎"],SA:["América del Sur",12,"🌎"],OC:["Oceanía",14,"🌏"],AN:["Antártida",1,"🧊"]};
+const TOTAL = 195;
+/* Territorios de ultramar y dependencias: salen aparte en el mapa y en la lista, pero no cuentan
+   como país (los 195 son los estados soberanos). Valor = país del que dependen. */
+const TERR = {GF:"FR",GP:"FR",MQ:"FR",RE:"FR",YT:"FR",PF:"FR",NC:"FR",WF:"FR",PM:"FR",BL:"FR",MF:"FR",TF:"FR",
+  BQ:"NL",AW:"NL",CW:"NL",SX:"NL",SJ:"NO",BV:"NO",TK:"NZ",CK:"NZ",NU:"NZ",PR:"US",GU:"US",VI:"US",AS:"US",MP:"US",UM:"US",
+  GL:"DK",FO:"DK",GI:"GB",FK:"GB",BM:"GB",KY:"GB",TC:"GB",VG:"GB",AI:"GB",MS:"GB",SH:"GB",PN:"GB",IO:"GB",GS:"GB",IM:"GB",JE:"GB",GG:"GB",
+  HK:"CN",MO:"CN",AX:"FI",CX:"AU",CC:"AU",NF:"AU",HM:"AU",EH:""};
+/* El mapa base trae algunos territorios pegados a su país. Se separan por zona: [id nuevo, lon0, lat0, lon1, lat1] */
+const SPLIT = {
+  250: [[254, -55, 2, -51, 6.5], [312, -62, 15.8, -60.8, 16.6], [474, -61.4, 14.3, -60.7, 15], [638, 55, -21.5, 56, -20.7], [175, 44.8, -13.2, 45.4, -12.5]], // Francia
+  528: [[535, -69, 11.5, -62.5, 18]],                          // Países Bajos → Caribe neerlandés
+  578: [[744, 8, 74, 36, 81.5], [744, -9.5, 70.5, -7.5, 71.5]], // Noruega → Svalbard y Jan Mayen
+  554: [[772, -173, -10, -171, -8]],                            // Nueva Zelanda → Tokelau
+};
+/* Marruecos viene con parte del Sáhara Occidental dentro. Se corta por la frontera (27°40' N):
+   lo que queda al sur pasa al Sáhara (732). Recorte de un anillo por una horizontal (Sutherland–Hodgman). */
+const CUT = {504: {lat: 27.667, south: 732}};
+function clipRing(r, lat, keepNorth) {
+  const inside = (p) => (keepNorth ? p[1] >= lat : p[1] <= lat), out = [];
+  for (let i = 0; i < r.length; i++) {
+    const a = r[i], b = r[(i + 1) % r.length], ia = inside(a), ib = inside(b);
+    if (ia) out.push(a);
+    if (ia !== ib) { const t = (lat - a[1]) / (b[1] - a[1]); out.push([a[0] + t * (b[0] - a[0]), lat]); }
+  }
+  if (out.length > 2) out.push(out[0]);
+  return out.length > 3 ? out : null;
+}
+function cutPolys(polys, lat, keepNorth) {
+  return polys.map((poly) => poly.map((r) => clipRing(r, lat, keepNorth))).filter((poly) => poly[0]).map((poly) => poly.filter(Boolean));
+}
+function splitTerritories(feats) {
+  const extra = {};
+  feats = feats.map((f) => {
+    const c = CUT[f.properties.id], g = f.geometry; if (!c || !g) return f;
+    const polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+    (extra[c.south] ||= []).push(...cutPolys(polys, c.lat, false));
+    return {...f, geometry: {type: "MultiPolygon", coordinates: cutPolys(polys, c.lat, true)}};
+  }).map((f) => {
+    const e = extra[f.properties.id], g = f.geometry; if (!e || !g) return f;
+    return {...f, geometry: {type: "MultiPolygon", coordinates: [...(g.type === "Polygon" ? [g.coordinates] : g.coordinates), ...e]}};
+  });
+  const out = [];
+  for (const f of feats) {
+    const rules = SPLIT[f.properties.id], g = f.geometry;
+    if (!rules || !g || g.type !== "MultiPolygon") { out.push(f); continue; }
+    const parts = {};
+    for (const poly of g.coordinates) {
+      const r = poly[0]; let x = 0, y = 0; for (const p of r) { x += p[0]; y += p[1]; } x /= r.length; y /= r.length;
+      const hit = rules.find(([, a, b, c, d]) => x >= a && x <= c && y >= b && y <= d);
+      (parts[hit ? hit[0] : f.properties.id] ||= []).push(poly);
+    }
+    for (const id in parts) out.push({type: "Feature", properties: {id: +id}, geometry: {type: "MultiPolygon", coordinates: parts[id]}});
+  }
+  return out;
+}
+/* Nuevas 7 maravillas del mundo (+ Giza, honorífica). Las ciudades en estas coordenadas llevan ⭐ */
+const WONDERS = [
+  ["Machu Picchu", -13.163, -72.545, "PE", 1, ["Machupichu", "Machu Pichu"]],
+  ["Coliseo", 41.890, 12.492, "IT", 1, ["Coliseo de Roma", "Colosseo", "Colosseum"]],
+  ["Chichén Itzá", 20.683, -88.569, "MX", 1, ["Chichen Itza"]],
+  ["Cristo Redentor", -22.952, -43.211, "BR", 1, ["Cristo del Corcovado", "Corcovado"]],
+  ["Gran Muralla China", 40.359, 116.020, "CN", 1, ["Muralla China", "Gran Muralla", "Great Wall"]],
+  ["Petra", 30.329, 35.444, "JO", 1, []],
+  ["Taj Mahal", 27.175, 78.042, "IN", 1, ["Taj Majal"]],
+  ["Pirámides de Giza", 29.979, 31.134, "EG", 2, ["Piramides de Giza", "Giza", "Pirámides de Egipto"]],
+];
+const wonderOf = (c) => WONDERS.find((w) => Math.abs(w[1] - c.la) < 0.06 && Math.abs(w[2] - c.lo) < 0.06) || null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+let rn = null; try { rn = new Intl.DisplayNames(["es"], {type:"region"}); } catch (e) {}
+const cname = (cc) => { try { return rn ? rn.of(cc) : cc; } catch (e) { return cc; } };
+const flag = (cc) => /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 127397 + c.charCodeAt(0))) : "";
+const norm = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const wide = matchMedia("(min-width:760px)");
+const darkQ = matchMedia("(prefers-color-scheme: dark)");
+
+let cities = [];   // {n, la, lo, cc, t}
+
+/* ---------- almacenamiento ---------- */
+const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; };
+let updated = +LS("been-updated") || 0;
+function loadLocal() { try { const s = LS("been-cities"); if (s) { cities = JSON.parse(s) || []; return true; } } catch (e) {} return false; }
+function saveLocal() { LS("been-cities", JSON.stringify(cities)); LS("been-updated", String(updated)); }
+/* cada cambio: se guarda aquí y se sube al Gist (con un pequeño retraso para agrupar cambios) */
+function persist() {
+  updated = Date.now(); saveLocal();
+  if (!gist) return;
+  LS("been-dirty", "1"); setSync("Subiendo…");
+  clearTimeout(persist.t); persist.t = setTimeout(pushGist, 1200);
+}
+function setSync(t, ok) { $("sync").textContent = t; $("sync").classList.toggle("ok", !!ok); }
+const clean = (arr) => arr.filter((c) => c && typeof c.n === "string" && /^[A-Z]{2}$/.test(c.cc) && isFinite(c.la) && isFinite(c.lo)).map((c) => ({n: c.n, la: +c.la, lo: +c.lo, cc: c.cc, t: +c.t || 0}));
+
+/* ---------- paleta del mapa (claro / oscuro) ---------- */
+const PAL = {
+  light: {land:"#f7f6f3", sea:"#c4dced", vis:"#7cc8f2", visLine:"#3fa6e0", wood:"#e1ecd8", grass:"#e9f0df", ice:"#ffffff", sand:"#f2ecdc", park:"#dcebd2", res:"#efede8", build:"#e7e4de",
+          border:"#a9b0ba", road:"#ffffff", roadCase:"#dcdcdc", motor:"#f9d77e", motorCase:"#e6b84f", rail:"#c9c9c9", river:"#c4dced",
+          text:"#4a515b", text2:"#79818c", halo:"rgba(255,255,255,.9)", waterText:"#6b93b3", shadow:"#5b6b7b", hi:"#ffffff",
+          sky:"#cfe3f3", horizon:"#ffffff", space:"#e9eef3"},
+  dark:  {land:"#24272c", sea:"#0d1a26", vis:"#2f86bf", visLine:"#5cc0f5", wood:"#232c27", grass:"#262d27", ice:"#2c3036", sand:"#2c2a25", park:"#223026", res:"#292b30", build:"#30333a",
+          border:"#5b636e", road:"#3a3e45", roadCase:"#2a2d32", motor:"#6b5a35", motorCase:"#4a3f28", rail:"#40444b", river:"#0d1a26",
+          text:"#c9ced6", text2:"#8b929c", halo:"rgba(0,0,0,.75)", waterText:"#5a7d99", shadow:"#000000", hi:"#3a4048",
+          sky:"#0b1520", horizon:"#1d2a38", space:"#000000"},
+};
+let P = darkQ.matches ? PAL.dark : PAL.light;
+let features = [], usingTiles = true, mapReady = false, globe = true;
+const NAME = ["coalesce", ["get", "name:es"], ["get", "name:latin"], ["get", "name"]];
+const CLASS = (...c) => ["match", ["get", "class"], c, true, false];
+
+function bgColor() { return usingTiles ? ["interpolate", ["linear"], ["zoom"], 5, P.sea, 6.5, P.land] : P.sea; }
+function buildStyle() {
+  return {
+    version: 8,
+    glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+    projection: {type: "globe"},
+    sky: {"sky-color": P.sky, "horizon-color": P.horizon, "fog-color": P.horizon, "sky-horizon-blend": .6, "horizon-fog-blend": .5, "fog-ground-blend": .4,
+          "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, .9, 4, .6, 7, 0]},
+    sources: {
+      omt: {type: "vector", url: "https://tiles.openfreemap.org/planet", attribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'},
+      dem: {type: "raster-dem", tiles: ["https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png"], encoding: "terrarium", tileSize: 256, maxzoom: 12, attribution: "Relieve: Mapzen/AWS Terrain Tiles"},
+      countries: {type: "geojson", data: {type: "FeatureCollection", features: []}},
+      pins: {type: "geojson", data: {type: "FeatureCollection", features: []}},
+    },
+    layers: [
+      // con poco zoom: mar + países propios, así el globo nunca sale vacío mientras cargan las teselas
+      {id: "bg", type: "background", paint: {"background-color": bgColor()}},
+      {id: "fallback-land", type: "fill", source: "countries", maxzoom: 7, paint: {"fill-color": P.land}},
+      {id: "wood", type: "fill", source: "omt", "source-layer": "landcover", filter: CLASS("wood", "forest"), paint: {"fill-color": P.wood, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 3, .7, 10, 1]}},
+      {id: "grass", type: "fill", source: "omt", "source-layer": "landcover", filter: CLASS("grass", "farmland", "wetland"), paint: {"fill-color": P.grass, "fill-opacity": .6}},
+      {id: "sand", type: "fill", source: "omt", "source-layer": "landcover", filter: CLASS("sand"), paint: {"fill-color": P.sand}},
+      {id: "ice", type: "fill", source: "omt", "source-layer": "landcover", filter: CLASS("ice", "glacier"), paint: {"fill-color": P.ice, "fill-opacity": .9}},
+      {id: "park", type: "fill", source: "omt", "source-layer": "park", minzoom: 6, paint: {"fill-color": P.park, "fill-opacity": .7}},
+      {id: "residential", type: "fill", source: "omt", "source-layer": "landuse", minzoom: 9, filter: CLASS("residential", "suburb", "neighbourhood"), paint: {"fill-color": P.res, "fill-opacity": .8}},
+      // países visitados: van debajo del agua real, así la costa siempre es la de las teselas
+      {id: "visited", type: "fill", source: "countries", filter: ["in", ["get", "id"], ["literal", []]], paint: {"fill-color": P.vis, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 2, .9, 5, .75, 8, .4, 12, .15], "fill-antialias": false}},
+      {id: "hillshade", type: "hillshade", source: "dem", paint: {"hillshade-exaggeration": ["interpolate", ["linear"], ["zoom"], 1, .45, 8, .3], "hillshade-shadow-color": P.shadow, "hillshade-highlight-color": P.hi, "hillshade-accent-color": P.shadow, "hillshade-illumination-anchor": "map"}},
+      {id: "water", type: "fill", source: "omt", "source-layer": "water", filter: ["!=", ["get", "brunnel"], "tunnel"], paint: {"fill-color": P.sea}},
+      {id: "river", type: "line", source: "omt", "source-layer": "waterway", minzoom: 6, paint: {"line-color": P.river, "line-width": ["interpolate", ["exponential", 1.4], ["zoom"], 8, .6, 16, 5]}},
+      {id: "building", type: "fill", source: "omt", "source-layer": "building", minzoom: 14, paint: {"fill-color": P.build, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0, 15.5, 1]}},
+      {id: "road-case", type: "line", source: "omt", "source-layer": "transportation", minzoom: 9, filter: CLASS("primary", "secondary", "tertiary", "trunk"), layout: {"line-cap": "round", "line-join": "round"}, paint: {"line-color": P.roadCase, "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 9, 1, 18, 22]}},
+      {id: "road-minor", type: "line", source: "omt", "source-layer": "transportation", minzoom: 12, filter: CLASS("minor", "service"), layout: {"line-cap": "round", "line-join": "round"}, paint: {"line-color": P.road, "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 12, .5, 18, 14]}},
+      {id: "road", type: "line", source: "omt", "source-layer": "transportation", minzoom: 7, filter: CLASS("primary", "secondary", "tertiary", "trunk"), layout: {"line-cap": "round", "line-join": "round"}, paint: {"line-color": P.road, "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 7, .4, 18, 19]}},
+      {id: "rail", type: "line", source: "omt", "source-layer": "transportation", minzoom: 10, filter: CLASS("rail"), paint: {"line-color": P.rail, "line-width": 1, "line-dasharray": [3, 2]}},
+      {id: "motor-case", type: "line", source: "omt", "source-layer": "transportation", minzoom: 5, filter: CLASS("motorway"), layout: {"line-cap": "round", "line-join": "round"}, paint: {"line-color": P.motorCase, "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 5, .6, 18, 24]}},
+      {id: "motor", type: "line", source: "omt", "source-layer": "transportation", minzoom: 5, filter: CLASS("motorway"), layout: {"line-cap": "round", "line-join": "round"}, paint: {"line-color": P.motor, "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 5, .3, 18, 20]}},
+      {id: "border", type: "line", source: "omt", "source-layer": "boundary", filter: ["all", ["==", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1]], layout: {"line-join": "round"},
+       paint: {"line-color": P.border, "line-width": ["interpolate", ["linear"], ["zoom"], 1, .5, 5, 1, 10, 1.8], "line-dasharray": ["case", ["==", ["get", "disputed"], 1], ["literal", [2, 2]], ["literal", [1, 0]]]}},
+      {id: "border-state", type: "line", source: "omt", "source-layer": "boundary", minzoom: 5, filter: ["all", ["==", ["get", "admin_level"], 4], ["!=", ["get", "maritime"], 1]], paint: {"line-color": P.border, "line-opacity": .45, "line-width": .7, "line-dasharray": [3, 2]}},
+      {id: "water-name", type: "symbol", source: "omt", "source-layer": "water_name", filter: ["match", ["geometry-type"], ["Point", "MultiPoint"], true, false],
+       layout: {"text-field": NAME, "text-font": ["Noto Sans Italic"], "text-size": ["interpolate", ["linear"], ["zoom"], 1, 10, 6, 13], "text-letter-spacing": .15, "text-max-width": 6},
+       paint: {"text-color": P.waterText, "text-halo-color": P.halo, "text-halo-width": .8}},
+      {id: "road-name", type: "symbol", source: "omt", "source-layer": "transportation_name", minzoom: 13, filter: CLASS("primary", "secondary", "tertiary", "minor", "trunk"),
+       layout: {"symbol-placement": "line", "text-field": NAME, "text-font": ["Noto Sans Regular"], "text-size": 12}, paint: {"text-color": P.text2, "text-halo-color": P.halo, "text-halo-width": 1.5}},
+      {id: "town", type: "symbol", source: "omt", "source-layer": "place", minzoom: 8, filter: CLASS("town", "village"),
+       layout: {"text-field": NAME, "text-font": ["Noto Sans Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 8, 11, 14, 15], "text-max-width": 8}, paint: {"text-color": P.text2, "text-halo-color": P.halo, "text-halo-width": 1.4}},
+      {id: "city", type: "symbol", source: "omt", "source-layer": "place", minzoom: 4, filter: ["all", CLASS("city"), ["<=", ["coalesce", ["get", "rank"], 99], ["step", ["zoom"], 4, 5, 6, 6, 9, 7, 99]]],
+       layout: {"text-field": NAME, "text-font": ["Noto Sans Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 4, 11, 8, 14, 12, 18], "text-max-width": 8, "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": .6},
+       paint: {"text-color": P.text, "text-halo-color": P.halo, "text-halo-width": 1.4}},
+      {id: "state", type: "symbol", source: "omt", "source-layer": "place", minzoom: 5, maxzoom: 9, filter: CLASS("state"),
+       layout: {"text-field": NAME, "text-font": ["Noto Sans Regular"], "text-size": 11, "text-transform": "uppercase", "text-letter-spacing": .12, "text-max-width": 7}, paint: {"text-color": P.text2, "text-halo-color": P.halo, "text-halo-width": 1.2, "text-opacity": .8}},
+      {id: "country", type: "symbol", source: "omt", "source-layer": "place", maxzoom: 8, filter: ["all", CLASS("country"), ["<=", ["coalesce", ["get", "rank"], 9], ["step", ["zoom"], 2, 2, 3, 3, 5, 4, 9]]],
+       layout: {"text-field": NAME, "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 1, 10, 4, 13, 7, 16], "text-max-width": 7, "text-letter-spacing": .02},
+       paint: {"text-color": P.text, "text-halo-color": P.halo, "text-halo-width": 1.4}},
+      // mis ciudades
+      {id: "dots", type: "circle", source: "pins", filter: ["==", ["get", "w"], 0],
+       paint: {"circle-color": "#ff3b30", "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 2.6, 5, 4, 10, 6], "circle-stroke-color": "#ffffff", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 1, .9, 8, 1.8], "circle-pitch-alignment": "map"}},
+      {id: "stars", type: "symbol", source: "pins", filter: [">", ["get", "w"], 0],
+       layout: {"icon-image": "star", "icon-size": ["interpolate", ["linear"], ["zoom"], 1, .55, 6, .8, 12, 1.1], "icon-allow-overlap": true, "icon-ignore-placement": true}},
+    ],
+  };
+}
+/* repinta la paleta sin recargar el estilo */
+function applyPalette() {
+  P = darkQ.matches ? PAL.dark : PAL.light;
+  const set = (id, prop, v) => { try { map.setPaintProperty(id, prop, v); } catch (e) {} };
+  set("bg", "background-color", bgColor()); set("fallback-land", "fill-color", P.land);
+  set("wood", "fill-color", P.wood); set("grass", "fill-color", P.grass); set("sand", "fill-color", P.sand); set("ice", "fill-color", P.ice); set("park", "fill-color", P.park); set("residential", "fill-color", P.res);
+  set("visited", "fill-color", P.vis);
+  set("hillshade", "hillshade-shadow-color", P.shadow); set("hillshade", "hillshade-highlight-color", P.hi); set("hillshade", "hillshade-accent-color", P.shadow);
+  set("water", "fill-color", P.sea); set("river", "line-color", P.river); set("building", "fill-color", P.build);
+  for (const id of ["road", "road-minor"]) set(id, "line-color", P.road);
+  set("road-case", "line-color", P.roadCase); set("motor", "line-color", P.motor); set("motor-case", "line-color", P.motorCase); set("rail", "line-color", P.rail);
+  set("border", "line-color", P.border); set("border-state", "line-color", P.border);
+  for (const id of ["town", "road-name", "state"]) { set(id, "text-color", P.text2); set(id, "text-halo-color", P.halo); }
+  for (const id of ["city", "country"]) { set(id, "text-color", P.text); set(id, "text-halo-color", P.halo); }
+  set("water-name", "text-color", P.waterText); set("water-name", "text-halo-color", P.halo);
+  try { map.setSky({"sky-color": P.sky, "horizon-color": P.horizon, "fog-color": P.horizon, "sky-horizon-blend": .6, "horizon-fog-blend": .5, "fog-ground-blend": .4, "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, .9, 4, .6, 7, 0]}); } catch (e) {}
+}
+
+/* ---------- mapa ---------- */
+const start = (() => { if (!cities.length) loadLocal(); const c = cities.length ? cities : [{la: 40, lo: -4}]; return [c.reduce((s, x) => s + x.lo, 0) / c.length, c.reduce((s, x) => s + x.la, 0) / c.length]; })();
+const map = new maplibregl.Map({
+  container: "map", style: buildStyle(), center: start, zoom: wide.matches ? 2.2 : 1.4,
+  attributionControl: false, maxPitch: 70, renderWorldCopies: false, dragRotate: true, fadeDuration: 200,
+});
+map.addControl(new maplibregl.AttributionControl({compact: true}), "top-left");
+map.touchZoomRotate.enableRotation();
+
+/* estrella dorada dibujada en canvas (las fuentes del mapa no tienen emoji) */
+function starImage() {
+  const s = 64, c = document.createElement("canvas"); c.width = c.height = s;
+  const x = c.getContext("2d"); const R = 26, r = 11.5, cx = 32, cy = 33;
+  x.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r : R; x[i ? "lineTo" : "moveTo"](cx + rr * Math.cos(a), cy + rr * Math.sin(a)); }
+  x.closePath(); x.lineJoin = "round";
+  x.shadowColor = "rgba(0,0,0,.35)"; x.shadowBlur = 4; x.shadowOffsetY = 1.5;
+  x.lineWidth = 5; x.strokeStyle = "#fff"; x.stroke(); x.shadowColor = "transparent";
+  const g = x.createLinearGradient(0, 8, 0, 58); g.addColorStop(0, "#ffd84d"); g.addColorStop(1, "#ffab00");
+  x.fillStyle = g; x.fill();
+  return {width: s, height: s, data: x.getImageData(0, 0, s, s).data};
+}
+map.on("styleimagemissing", (e) => { if (e.id === "star") map.addImage("star", starImage(), {pixelRatio: 2}); });
+
+map.on("load", () => {
+  mapReady = true;
+  if (features.length) setCountries();
+  paint();
+  sheetPadding(false);
+  document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+  initialFit();
+});
+let fitted = false;
+function initialFit() { if (fitted || !mapReady || !cities.length) return; fitted = true; setTimeout(() => fitPins(2600), 500); }
+map.on("error", (e) => {
+  // sin teselas (sin conexión): se dibujan los países propios sobre fondo de mar
+  const src = e.sourceId || (e.source && e.source.id);
+  if (src === "omt" && usingTiles) { usingTiles = false; try { map.setLayerZoomRange("fallback-land", 0, 24); map.setPaintProperty("bg", "background-color", bgColor()); } catch (x) {} }
+});
+darkQ.addEventListener("change", () => { if (mapReady) applyPalette(); });
+
+function setCountries() {
+  const src = map.getSource("countries"); if (!src) return;
+  src.setData({type: "FeatureCollection", features});
+}
+function paint() {
+  if (!mapReady) return;
+  const ids = [...visitedIds()];
+  const f = ["in", ["get", "id"], ["literal", ids]];
+  map.setFilter("visited", f);
+  map.getSource("pins").setData({type: "FeatureCollection", features: cities.map((c) => {
+    const w = wonderOf(c);
+    return {type: "Feature", properties: {n: c.n, cc: c.cc, w: w ? w[4] : 0}, geometry: {type: "Point", coordinates: [c.lo, c.la]}};
+  })});
+}
+function visitedIds() { const s = new Set(); for (const c of cities) { const k = CO[c.cc]; if (k) s.add(+k[0]); } return s; }
+
+/* popup al tocar una ciudad */
+const popup = new maplibregl.Popup({closeButton: false, offset: 12, maxWidth: "260px"});
+for (const layer of ["dots", "stars"]) {
+  map.on("click", layer, (e) => {
+    if (pinMode) return;
+    const p = e.features[0].properties;
+    popup.setLngLat(e.features[0].geometry.coordinates).setHTML(`${p.w ? "⭐ " : ""}${esc(p.n)}<small>${flag(p.cc)} ${esc(cname(p.cc))}</small>`).addTo(map);
+  });
+  map.on("mouseenter", layer, () => (map.getCanvas().style.cursor = "pointer"));
+  map.on("mouseleave", layer, () => (map.getCanvas().style.cursor = ""));
+}
+
+/* margen para que lo encuadrado no quede bajo la hoja */
+function pad() {
+  // se suma al margen que ya reserva la hoja (map padding)
+  if (wide.matches) return {top: 60, bottom: 60, left: 50, right: 80};
+  return {top: 70 + topInset(), bottom: 30, left: 30, right: 66};
+}
+function topInset() { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--st")) || 0; }
+function basePad(h = sheetH) { return wide.matches ? {left: 392, top: 0, bottom: 0, right: 0} : {bottom: Math.min(h, innerHeight * .55), top: 0, left: 0, right: 0}; }
+function sheetPadding(animate) {
+  const p = basePad();
+  if (map.isMoving()) return; // no cortar un vuelo en curso
+  animate ? map.easeTo({padding: p, duration: 500}) : map.setPadding(p);
+}
+function fitPins(dur = 1600) {
+  if (!cities.length) return worldView();
+  const b = new maplibregl.LngLatBounds();
+  for (const c of cities) b.extend([c.lo, c.la]);
+  const p = pad();
+  map.fitBounds(b, {padding: {top: p.top, bottom: p.bottom, left: p.left, right: p.right}, maxZoom: 6, duration: dur, essential: true, curve: 1.3});
+}
+function worldView() { map.flyTo({center: start, zoom: wide.matches ? 1.9 : 1.2, pitch: 0, bearing: 0, duration: 1600, essential: true}); }
+$("fit").onclick = () => fitPins();
+$("world").onclick = worldView;
+$("proj").onclick = () => {
+  globe = !globe;
+  map.setProjection({type: globe ? "globe" : "mercator"});
+  $("projTxt").textContent = globe ? "2D" : "3D";
+};
+
+/* poner una ciudad a mano tocando el mapa */
+let pinMode = null;
+function inRing(pt, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function countryAt(pt) {
+  for (const f of features) {
+    const g = f.geometry; if (!g) continue;
+    const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+    for (const poly of polys) if (inRing(pt, poly[0]) && !poly.slice(1).some((h) => inRing(pt, h))) return NUM2ISO[+f.properties.id];
+  }
+  return null;
+}
+map.on("click", (e) => {
+  if (!pinMode) return;
+  const ll = [e.lngLat.wrap().lng, e.lngLat.lat];
+  const cc = countryAt(ll);
+  if (!cc) { $("pintxt").textContent = "Ahí no hay ningún país. Prueba otra vez."; return; }
+  addCity({n: pinMode, la: +ll[1].toFixed(3), lo: +ll[0].toFixed(3), cc});
+  endPin();
+});
+function startPin(name) { pinMode = name; $("pintxt").textContent = `Toca el mapa donde está ${name}`; $("pinbar").classList.add("on"); closeSearch(); snap(0); }
+function endPin() { pinMode = null; $("pinbar").classList.remove("on"); }
+$("pincancel").onclick = endPin;
+
+/* ---------- hoja deslizable ---------- */
+const sheet = $("sheet");
+let sheetH = 0, detent = 0;
+function detents() {
+  const vh = innerHeight, top = topInset();
+  return [Math.min(Math.max(258, vh * .32), vh * .5) + parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sb") || 0), vh * .55, vh - top - 48];
+}
+function setH(h, anim) { sheet.classList.toggle("anim", !!anim); sheetH = h; sheet.style.height = h + "px"; }
+function snap(i, anim = true, keepCamera = false) {
+  if (wide.matches) return;
+  detent = i; setH(detents()[i], anim);
+  clearTimeout(snap.t); if (!keepCamera) snap.t = setTimeout(() => sheetPadding(true), anim ? 120 : 0);
+}
+(() => {
+  let y0 = 0, h0 = 0, last = 0, lastT = 0, v = 0, drag = false;
+  const down = (e) => {
+    if (wide.matches || e.target.closest("input,button")) return;
+    drag = true; y0 = last = e.clientY; lastT = performance.now(); h0 = sheetH; v = 0;
+    sheet.classList.remove("anim"); $("handle").setPointerCapture(e.pointerId);
+  };
+  const move = (e) => {
+    if (!drag) return;
+    const d = detents(), now = performance.now();
+    let h = h0 + (y0 - e.clientY);
+    if (h > d[2]) h = d[2] + (h - d[2]) * .2; if (h < d[0]) h = d[0] - (d[0] - h) * .3; // rebote elástico en los extremos
+    v = (last - e.clientY) / Math.max(1, now - lastT); last = e.clientY; lastT = now;
+    setH(h, false);
+  };
+  const up = () => {
+    if (!drag) return; drag = false;
+    const d = detents(), proj = sheetH + v * 180;
+    let best = 0; d.forEach((x, i) => { if (Math.abs(x - proj) < Math.abs(d[best] - proj)) best = i; });
+    snap(best);
+  };
+  $("handle").addEventListener("pointerdown", down);
+  $("handle").addEventListener("pointermove", move);
+  $("handle").addEventListener("pointerup", up);
+  $("handle").addEventListener("pointercancel", up);
+  $("handle").addEventListener("click", (e) => { if (!wide.matches && !e.target.closest("input,button") && Math.abs(sheetH - h0) < 4) snap(detent === 0 ? 1 : 0); });
+})();
+addEventListener("resize", () => { if (!wide.matches) snap(detent, false); sheetPadding(false); });
+wide.addEventListener("change", () => { if (wide.matches) { sheet.style.height = ""; } else snap(detent, false); sheetPadding(true); });
+// al subir la hoja del todo, el mapa sigue siendo usable en la franja de arriba
+map.on("movestart", (e) => { if (e.originalEvent && !wide.matches && detent === 2 && !$("q").value) snap(0); });
+
+/* ---------- estadísticas y lista ---------- */
+function render() {
+  const all = [...new Set(cities.map((c) => c.cc))];
+  const ccs = all.filter((cc) => !(cc in TERR)), terr = all.length - ccs.length;
+  const byCont = {};
+  for (const cc of ccs) { const k = (CO[cc] || [])[1]; if (k) byCont[k] = (byCont[k] || 0) + 1; }
+  // continentes pisados: cuenta también los territorios (estar en Guadalupe es estar en América)
+  const contsAll = new Set(all.map((cc) => (CO[cc] || [])[1]).filter(Boolean));
+  $("sCountries").textContent = ccs.length;
+  $("sPct").textContent = Math.round((ccs.length / TOTAL) * 100) + "%";
+  $("sCities").textContent = cities.length;
+  $("sConts").textContent = contsAll.size;
+  $("sFoot").textContent = "Sobre 195 países reconocidos." + (terr ? ` Además, ${terr} ${terr === 1 ? "territorio de ultramar o dependencia" : "territorios de ultramar o dependencias"}.` : "");
+  const wSeen = new Set(cities.map(wonderOf).filter((w) => w && w[4] === 1).map((w) => w[0]));
+  $("conts").innerHTML = ["EU", "AS", "AF", "NA", "SA", "OC"].map((k) => {
+    const n = byCont[k] || 0, [name, tot] = CONT[k];
+    return `<div class="ct"><div class="top"><b>${name}</b><span>${n} de ${tot}</span></div><div class="bar"><i style="width:${Math.min(100, (n / tot) * 100)}%"></i></div></div>`;
+  }).join("") + `<div class="ct"><div class="top"><b>⭐ Maravillas</b><span>${wSeen.size} de 7</span></div><div class="bar"><i style="width:${(wSeen.size / 7) * 100}%;background:var(--gold)"></i></div></div>`;
+  $("listTitle").innerHTML = `Donde he estado <small>${ccs.length} ${ccs.length === 1 ? "país" : "países"}${terr ? ` + ${terr}` : ""}</small>`;
+  if (!cities.length) {
+    $("list").innerHTML = `<div class="card empty">Aún no hay ciudades. Busca la primera arriba, conecta la sincronización si ya la usas en otro dispositivo, o importa tu copia (mis-ciudades.json) más abajo.</div>`;
+  } else {
+    const groups = {};
+    cities.forEach((c, i) => (groups[c.cc] = groups[c.cc] || []).push([c, i]));
+    $("list").innerHTML = Object.keys(groups).sort((a, b) => groups[b].length - groups[a].length || cname(a).localeCompare(cname(b), "es")).map((cc) =>
+      `<div class="cg"><div class="cgh"><b>${flag(cc)} ${esc(cname(cc))}${cc in TERR ? `<em>${TERR[cc] ? "territorio de " + esc(cname(TERR[cc])) : "territorio en disputa"}</em>` : ""}</b><span>${groups[cc].length} ${groups[cc].length === 1 ? "ciudad" : "ciudades"}</span></div><ul class="card">${
+        groups[cc].sort((a, b) => a[0].n.localeCompare(b[0].n, "es")).map(([c, i]) =>
+          `<li><div class="row tap" data-go="${i}" role="button" tabindex="0">${wonderOf(c) ? '<span style="font-size:15px">⭐</span>' : '<span class="dotmini"></span>'}<span class="t">${esc(c.n)}</span><button class="del" type="button" data-i="${i}" aria-label="Quitar ${esc(c.n)}"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm4.2 12.8-1.4 1.4L12 13.4l-2.8 2.8-1.4-1.4 2.8-2.8-2.8-2.8 1.4-1.4 2.8 2.8 2.8-2.8 1.4 1.4-2.8 2.8 2.8 2.8Z"/></svg></button></div></li>`).join("")
+      }</ul></div>`).join("");
+  }
+  paint();
+}
+function flyToCity(c) {
+  if (!wide.matches) snap(0, true, true);
+  map.flyTo({center: [c.lo, c.la], zoom: Math.max(map.getZoom(), 7.5), padding: basePad(), duration: 2000, essential: true, curve: 1.5});
+  map.once("moveend", () => popup.setLngLat([c.lo, c.la]).setHTML(`${wonderOf(c) ? "⭐ " : ""}${esc(c.n)}<small>${flag(c.cc)} ${esc(cname(c.cc))}</small>`).addTo(map));
+}
+$("list").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-i]");
+  if (b) {
+    const i = +b.dataset.i, gone = cities[i];
+    cities.splice(i, 1); persist(); render();
+    toast(`${gone.n} quitada`, () => { cities.splice(i, 0, gone); persist(); render(); });
+    return;
+  }
+  const r = e.target.closest("[data-go]"); if (r) flyToCity(cities[+r.dataset.go]);
+});
+$("list").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.go) flyToCity(cities[+e.target.dataset.go]); });
+let tt;
+function toast(msg, undo) {
+  $("toastTxt").textContent = msg; $("undo").style.display = undo ? "" : "none";
+  $("undo").onclick = () => { undo(); $("toast").classList.remove("on"); };
+  $("toast").classList.add("on"); clearTimeout(tt); tt = setTimeout(() => $("toast").classList.remove("on"), 4500);
+}
+function addCity(c) {
+  if (cities.some((x) => x.n === c.n && x.cc === c.cc)) { toast(`${c.n} ya estaba`); return; }
+  c.t = Date.now(); cities.push(c); persist(); render();
+  toast(`${c.n} añadida · ${flag(c.cc)}`, () => { cities = cities.filter((x) => x !== c); persist(); render(); });
+  // vuela hasta la ciudad nueva y la marca con un pulso
+  if (!wide.matches) snap(0, true, true);
+  map.flyTo({center: [c.lo, c.la], zoom: Math.max(4.5, Math.min(map.getZoom(), 6)), padding: basePad(), duration: 2200, essential: true});
+  map.once("moveend", () => {
+    const el = document.createElement("div"); el.className = "pulse";
+    const m = new maplibregl.Marker({element: el}).setLngLat([c.lo, c.la]).addTo(map);
+    setTimeout(() => m.remove(), 3000);
+  });
+}
+
+/* ---------- buscador ---------- */
+let DB = null; // [name, lat, lon, cc, pop, alts, normName, normAlts]
+function search(q) {
+  const k = norm(q); if (k.length < 2) return [];
+  const out = [];
+  for (const w of WONDERS) {
+    const names = [w[0], ...w[5]];
+    if (names.some((n) => norm(n).startsWith(k) || norm(n).includes(" " + k))) out.push([[w[0], w[1], w[2], w[3], 0, [], "", [], 1], w[0]]);
+  }
+  if (!DB) return out;
+  for (const r of DB) {
+    let shown = null;
+    if (r[6].startsWith(k)) shown = r[0];
+    else { let j = -1; r[7].forEach((a, i) => { if (a.startsWith(k) && (j < 0 || a.length < r[7][j].length)) j = i; }); if (j >= 0) shown = r[5][j]; }
+    if (shown && !out.some(([o, s]) => s === shown && o[3] === r[3])) { out.push([r, shown]); if (out.length >= 10) break; }
+  }
+  return out;
+}
+let cur = [];
+function openSearch() { sheet.classList.add("searching"); if (!wide.matches) snap(2); }
+function closeSearch() { $("q").value = ""; $("sugg").innerHTML = ""; sheet.classList.remove("searching"); $("q").blur(); }
+$("q").addEventListener("focus", openSearch);
+$("qcancel").onclick = () => { closeSearch(); snap(0); };
+$("qx").onclick = () => { $("q").value = ""; $("q").focus(); $("q").dispatchEvent(new Event("input")); };
+$("q").addEventListener("input", () => {
+  const q = $("q").value.trim();
+  cur = search(q);
+  let h = cur.map(([r, shown], i) => {
+    const has = cities.some((c) => c.n === shown && c.cc === r[3]);
+    return `<li><button class="row" type="button" data-s="${i}"><span class="ic" style="background:var(--fill)">${r[8] ? "⭐" : flag(r[3])}</span><span class="t">${esc(shown)}<small>${esc(cname(r[3]))}${r[4] ? " · " + (r[4] >= 1e6 ? (r[4] / 1e6).toFixed(1).replace(".", ",") + " M hab." : Math.round(r[4] / 1e3) + " mil hab.") : ""}</small></span>${has ? '<span class="done">Ya está</span>' : ""}</button></li>`;
+  }).join("");
+  if (q.length >= 2) h += `<li><button class="row" type="button" data-pin="1"><span class="ic" style="background:var(--red);color:#fff">📍</span><span class="t">Poner «${esc(q)}» a mano<small>Para un pueblo o un sitio pequeño</small></span></button></li>`;
+  $("sugg").innerHTML = h;
+});
+$("sugg").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.pin) { startPin($("q").value.trim()); return; }
+  const [r, shown] = cur[+b.dataset.s];
+  closeSearch();
+  addCity({n: shown, la: r[1], lo: r[2], cc: r[3]});
+});
+$("q").addEventListener("keydown", (e) => { if (e.key === "Enter") { const b = $("sugg").querySelector("button"); if (b) b.click(); } if (e.key === "Escape") { closeSearch(); snap(0); } });
+
+/* ---------- widget ---------- */
+async function copy(text, okId, msg) {
+  try { await navigator.clipboard.writeText(text); $(okId).textContent = msg; }
+  catch (e) { $(okId).textContent = "No pude copiar"; }
+  setTimeout(() => ($(okId).textContent = ""), 4000);
+}
+/* lo que dibuja el widget (mismo formato que BEEN1) */
+function widgetPayload() {
+  const all = [...new Set(cities.map((c) => c.cc))];
+  const conts = new Set(all.map((cc) => (CO[cc] || [])[1]).filter(Boolean));
+  // v: todos los que se pintan (incluidos territorios); n: solo países soberanos
+  return {c: cities.map((c) => { const w = wonderOf(c); return [c.n, c.la, c.lo, c.cc, c.t, cname(c.cc), w ? w[4] : 0]; }), v: all.map((cc) => CO[cc] && CO[cc][0]).filter(Boolean), n: all.filter((cc) => !(cc in TERR)).length, k: conts.size, u: updated || Date.now()};
+}
+// el código del widget lleva dentro el id del Gist, así no hay que configurar nada en Scriptable
+$("copyCode").onclick = () => copy($("code").value.replace(/const GIST_ID = ".*?";/, `const GIST_ID = "${gist ? gist.id : ""}";`), "okCode", gist ? "Copiado ✓" : "Copiado ✓ (sin sincronización)");
+$("copyData").onclick = () => copy("BEEN1:" + JSON.stringify(widgetPayload()), "okData", " Copiado ✓ Ahora ejecuta Been");
+
+/* ---------- copia de seguridad ---------- */
+$("importBtn").onclick = () => $("importFile").click();
+$("importFile").onchange = async () => {
+  const f = $("importFile").files[0]; $("importFile").value = ""; if (!f) return;
+  try {
+    let d = JSON.parse(await f.text());
+    const list = clean(Array.isArray(d) ? d : Array.isArray(d.cities) ? d.cities : []);
+    if (!list.length) throw 0;
+    const before = cities.length;
+    for (const c of list) if (!cities.some((x) => x.n === c.n && x.cc === c.cc)) cities.push(c);
+    const added = cities.length - before;
+    persist(); render(); fitted = false; initialFit();
+    toast(added ? `${added} ciudades importadas` : "Ya tenías todas esas ciudades");
+  } catch (e) { toast("Ese archivo no es una copia de Mi mundo"); }
+};
+$("exportBtn").onclick = async () => {
+  const txt = JSON.stringify({cities, updated}, null, 1), name = "mis-ciudades.json";
+  const file = new File([txt], name, {type: "application/json"});
+  // en el iPhone abre la hoja de compartir (Guardar en Archivos, AirDrop…); en el ordenador lo descarga
+  if (navigator.canShare && navigator.canShare({files: [file]})) { try { await navigator.share({files: [file]}); return; } catch (e) { if (e.name === "AbortError") return; } }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+
+/* ---------- sincronización con un Gist secreto de GitHub ---------- */
+const GFILE = "mi-mundo.json";
+let gist = null; try { gist = JSON.parse(LS("been-gist")); } catch (e) {}
+const gh = (path, opt = {}, token = gist && gist.token) => fetch("https://api.github.com" + path, {...opt, cache: "no-store",
+  headers: {Accept: "application/vnd.github+json", Authorization: "Bearer " + token, "X-GitHub-Api-Version": "2022-11-28", ...(opt.body ? {"Content-Type": "application/json"} : {})}})
+  .then(async (r) => { if (!r.ok) { const e = new Error("GitHub " + r.status); e.status = r.status; throw e; } return r.json(); });
+const gistDoc = () => JSON.stringify({app: "mi-mundo", version: 2, updated, cities, widget: widgetPayload()});
+async function readGistFile(g) {
+  const f = g.files && g.files[GFILE]; if (!f) return null;
+  const txt = f.truncated ? await fetch(f.raw_url).then((r) => r.text()) : f.content;
+  try { return JSON.parse(txt); } catch (e) { return null; }
+}
+let pushing = false;
+async function pushGist() {
+  if (!gist || pushing) return; pushing = true;
+  try {
+    await gh(`/gists/${gist.id}`, {method: "PATCH", body: JSON.stringify({files: {[GFILE]: {content: gistDoc()}}})});
+    LS("been-dirty", null); gist.at = Date.now(); LS("been-gist", JSON.stringify(gist)); setSync("Sincronizado", true); syncUI();
+  } catch (e) { setSync(e.status === 401 ? "Token caducado: vuelve a conectar" : "Sin conexión: se subirá luego"); }
+  pushing = false;
+}
+/* al abrir: si el Gist es más nuevo se usan sus datos; si lo es este dispositivo, se suben */
+async function pullGist() {
+  if (!gist) return;
+  try {
+    const d = await readGistFile(await gh(`/gists/${gist.id}`));
+    const dirty = LS("been-dirty");
+    if (d && Array.isArray(d.cities) && !dirty && (+d.updated || 0) > updated) {
+      cities = clean(d.cities); updated = +d.updated; saveLocal(); render(); fitted = false; initialFit(); setSync("Sincronizado", true);
+    } else if (dirty || !d || (+d.updated || 0) < updated) await pushGist();
+    else setSync("Sincronizado", true);
+  } catch (e) { setSync(e.status === 401 ? "Token caducado: vuelve a conectar" : e.status === 404 ? "No encuentro el Gist: vuelve a conectar" : "Sin conexión con GitHub"); }
+}
+async function connectGist() {
+  const token = $("tok").value.trim(); if (!token) { $("tok").focus(); return; }
+  $("connect").disabled = true; $("okTok").textContent = "Conectando…";
+  try {
+    // si ya hay un Gist de Mi mundo en la cuenta (por ejemplo desde otro dispositivo), se reutiliza
+    const list = await gh("/gists?per_page=100", {}, token);
+    const found = list.find((g) => g.files && g.files[GFILE]);
+    if (found) {
+      gist = {id: found.id, token, url: found.html_url};
+      const d = await readGistFile(await gh(`/gists/${found.id}`, {}, token));
+      if (d && Array.isArray(d.cities) && (+d.updated || 0) > updated) { cities = clean(d.cities); updated = +d.updated; saveLocal(); render(); }
+      else { LS("been-gist", JSON.stringify(gist)); await pushGist(); }
+    } else {
+      if (!updated) updated = Date.now();
+      const g = await gh("/gists", {method: "POST", body: JSON.stringify({description: "Mi mundo — mis países y ciudades (lo lee el widget)", public: false, files: {[GFILE]: {content: gistDoc()}}})}, token);
+      gist = {id: g.id, token, url: g.html_url};
+    }
+    gist.at = Date.now(); LS("been-gist", JSON.stringify(gist)); LS("been-dirty", null);
+    $("tok").value = ""; $("okTok").textContent = ""; setSync("Sincronizado", true); syncUI();
+    toast("Conectado. Ahora copia el código del widget");
+  } catch (e) {
+    $("okTok").textContent = e.status === 401 ? "Ese token no vale" : e.status === 403 || e.status === 404 ? "Al token le falta el permiso gist" : "No pude conectar con GitHub";
+  }
+  $("connect").disabled = false;
+}
+function syncUI() {
+  $("syncOff").hidden = !!gist; $("syncOn").hidden = !gist;
+  $("codeNote").hidden = !!gist;
+  if (gist) {
+    $("gistLink").href = gist.url || `https://gist.github.com/${gist.id}`;
+    $("syncWhen").textContent = gist.at ? "Última subida: " + new Date(gist.at).toLocaleString("es", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}) : "";
+  }
+}
+$("connect").onclick = connectGist;
+$("tok").addEventListener("keydown", (e) => { if (e.key === "Enter") connectGist(); });
+$("disconnect").onclick = () => { gist = null; LS("been-gist", null); LS("been-dirty", null); syncUI(); setSync("Guardado en este dispositivo"); toast("Desconectado. El Gist sigue en GitHub"); };
+addEventListener("online", () => { if (LS("been-dirty")) pushGist(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pullGist(); });
+
+/* ---------- arranque ---------- */
+const hadLocal = cities.length > 0 || loadLocal();
+if (wide.matches) sheetH = 0; else snap(0, false);
+render();
+setSync(gist ? "Conectando…" : "Guardado en este dispositivo");
+syncUI();
+// primera vez en este dispositivo: se importan mis datos (data/mis-ciudades.json)
+if (!hadLocal) fetch("seed.json").then((r) => r.json()).then((d) => {
+  if (cities.length || !Array.isArray(d.cities)) return;
+  if (gist) return; // con Gist conectado mandan los datos del Gist
+  cities = clean(d.cities); updated = +d.updated || 1; saveLocal(); render(); initialFit();
+}).catch(() => {}).finally(() => pullGist());
+else pullGist();
+fetch("countries-50m.json").then((r) => r.json()).then((topo) => {
+  features = splitTerritories(topojson.feature(topo, topo.objects.countries).features.filter((f) => f.id !== "010").map((f) => ({type: "Feature", properties: {id: +f.id}, geometry: f.geometry})));
+  if (mapReady) { setCountries(); paint(); }
+}).catch(() => setSync("No se pudo cargar el mapa"));
+(async () => {
+  const res = await fetch("cities.json"); let got = 0;
+  const rd = res.body && res.body.getReader ? res.body.getReader() : null, parts = [];
+  if (rd) { for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; $("dataNote").textContent = `Cargando el buscador… ${(got / 1e6).toFixed(1)} MB`; } }
+  const txt = rd ? new TextDecoder().decode(await new Blob(parts).arrayBuffer()) : await res.text();
+  DB = JSON.parse(txt).map((r) => { const alts = r[5] ? r[5].split("|") : []; return [r[0], r[1], r[2], r[3], r[4], alts, norm(r[0]), alts.map(norm)]; });
+  $("dataNote").textContent = `${DB.length.toLocaleString("es")} ciudades disponibles. ¿Un pueblo que no sale? Lo pones a mano en el mapa.`;
+  if ($("q").value) $("q").dispatchEvent(new Event("input"));
+})().catch(() => ($("dataNote").textContent = "No se pudo cargar el buscador. Recarga la página."));
+if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
