@@ -253,8 +253,15 @@ scene.add(dust);
 // --- cámara: una sola toma por curvas (posición y punto al que mira) ---
 // fotogramas clave: [lat, lon, distancia al centro] → en órbita sobre el globo
 const KEY = [[25, -20, 26], [47, 6, 9.2], [-14, -72, 7.6], [10, 60, 15], [35, 20, 19]];
-const camPts = KEY.map(([la, lo, d]) => toV(la, lo, d));
-const lookPts = KEY.map(([la, lo, d], i) => i === 0 || i >= 3 ? new THREE.Vector3(0, 0, 0) : toV(la, lo, R * .55));
+// la curva se muestrea en lat/lon/distancia para que la cámara rodee el globo y nunca lo atraviese
+const LOOK = KEY.map(([la, lo], i) => i === 0 || i >= 3 ? new THREE.Vector3(0, 0, 0) : toV(la, lo, R * .55));
+const camPts = [], lookPts = [], STEPS = 16;
+for (let i = 0; i < KEY.length - 1; i++) for (let s = 0; s < STEPS; s++) {
+  const f = s / STEPS, a = KEY[i], b = KEY[i + 1], L = (x, y) => x + (y - x) * f;
+  camPts.push(toV(L(a[0], b[0]), L(a[1], b[1]), L(a[2], b[2]) + Math.sin(f * Math.PI) * 1.5));
+  lookPts.push(LOOK[i].clone().lerp(LOOK[i + 1], f));
+}
+camPts.push(toV(...KEY.at(-1))); lookPts.push(LOOK.at(-1).clone());
 const camCurve = new THREE.CatmullRomCurve3(camPts, false, "centripetal");
 const lookCurve = new THREE.CatmullRomCurve3(lookPts, false, "centripetal");
 const prog = {t: 0}, look = new THREE.Vector3(), mouse = {x: 0, y: 0};
