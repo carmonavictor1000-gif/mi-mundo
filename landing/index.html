@@ -199,7 +199,7 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xeaf6fd, 0.018);
 const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
 function size(){ renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight;
-  if (innerWidth <= 820) cam.setViewOffset(innerWidth, innerHeight, 0, -innerHeight * .2, innerWidth, innerHeight); else cam.clearViewOffset();
+  if (innerWidth <= 820) cam.setViewOffset(innerWidth, innerHeight, 0, -innerHeight * .2, innerWidth, innerHeight); else cam.setViewOffset(innerWidth, innerHeight, -innerWidth * .2, 0, innerWidth, innerHeight);
   cam.updateProjectionMatrix(); }
 addEventListener("resize", size); size();
 
