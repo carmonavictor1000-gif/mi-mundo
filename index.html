@@ -86,13 +86,23 @@ button{border:0;background:none;cursor:pointer;padding:0}
 #sheet.anim{transition:height .5s var(--spring)}
 .handle{flex:none;padding:6px 16px 0;touch-action:none;cursor:grab}
 .grab{width:36px;height:5px;border-radius:3px;background:var(--label3);margin:0 auto 8px}
-.head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:2px 4px 10px}
-h1{font-size:30px;font-weight:800;letter-spacing:-.035em;margin:0;line-height:1.1}
+.head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 4px 12px}
+.head>div{display:flex;flex-direction:column;gap:2px}
+.gear{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--label2);background:var(--fill);flex:none}
+.gear svg{width:22px;height:22px}
+.gear:active{opacity:.6}
+#settings{position:fixed;inset:0;z-index:12;background:light-dark(#f2f2f7,#000);display:flex;flex-direction:column;transform:translateY(100%);transition:transform .35s var(--spring)}
+#settings.on{transform:none}
+.sethead{display:flex;justify-content:space-between;align-items:center;padding:calc(var(--st) + 12px) 20px 8px}
+.sethead h2{margin:0;font-size:28px;font-weight:800;letter-spacing:-.03em}
+#closeSet{color:var(--accent);font-weight:700;font-size:17px;min-height:44px;padding:0 4px}
+.setbody{flex:1;overflow-y:auto;padding:0 16px calc(28px + var(--sb));max-width:640px;width:100%;margin:0 auto}
+h1{font-size:28px;font-weight:800;letter-spacing:-.035em;margin:0;line-height:1.1}
 #sync{font-size:13px;color:var(--label2);white-space:nowrap;display:flex;align-items:center;gap:5px}
 #sync::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--label3)}
 #sync.ok::before{background:#34c759}
 .searchrow{display:flex;align-items:center;gap:10px;padding:0 4px 12px}
-.search{flex:1;display:flex;align-items:center;gap:6px;background:var(--fill);border-radius:12px;height:40px;padding:0 10px;color:var(--label2)}
+.search{flex:1;display:flex;align-items:center;gap:8px;background:var(--card);border-radius:14px;height:48px;padding:0 14px;color:var(--accent);box-shadow:0 1px 2px rgba(0,0,0,.06),0 0 0 .5px var(--sep)}
 .search svg{width:18px;height:18px;flex:none}
 #q{flex:1;border:0;background:none;outline:none;font-size:17px;height:100%;color:var(--label)}
 #q::placeholder{color:var(--label2)}
@@ -120,17 +130,17 @@ button.row:active,.row.tap:active{background:var(--cardHi)}
 .row .ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none;font-size:17px}
 ul{list-style:none;margin:0;padding:0}
 
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:14px 4px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:16px 4px}
 .stat{text-align:center;padding:0 4px}
 .stat+.stat{border-left:.5px solid var(--sep)}
-.stat .num{font-size:30px}
+.stat .num{font-size:28px}
 .stat .num.hit{color:var(--accent)}
 .stat .lb{font-size:11px;color:var(--label2);margin-top:5px;font-weight:600;text-transform:uppercase;letter-spacing:.02em}
 
 .ct{display:block;padding:12px 16px}
 .ct .top{display:flex;justify-content:space-between;font-size:16px;font-weight:600}
 .ct .top span{color:var(--label2);font-weight:500;font-variant-numeric:tabular-nums}
-.bar{height:6px;border-radius:3px;background:var(--fill);margin-top:8px;overflow:hidden}
+.bar{height:8px;border-radius:4px;background:var(--fill);margin-top:8px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--vis);border-radius:3px;transition:width .8s var(--spring)}
 .ct+.ct{border-top:.5px solid var(--sep);margin-left:16px;padding-left:0}
 
@@ -186,7 +196,7 @@ code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--fill
   <button id="fit" type="button" aria-label="Ver mis ciudades" title="Ver mis ciudades"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.7 3.3a1 1 0 0 0-1.1-.2l-16 7a1 1 0 0 0 .1 1.9l6.6 2 2 6.6a1 1 0 0 0 1.9.1l7-16a1 1 0 0 0-.5-1.4Z"/></svg></button>
   <button id="world" type="button" aria-label="Ver el mundo entero" title="Ver el mundo entero"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9S14.6 18.4 12 21M12 3C9.4 5.6 8.2 8.6 8.2 12s1.2 6.4 3.8 9"/></svg></button>
   <button id="proj" type="button" aria-label="Cambiar entre globo y mapa plano" title="Globo / plano"><span id="projTxt" style="font-weight:800;font-size:14px">2D</span></button>
-  <button id="daynight" type="button" aria-label="Cambiar el mapa entre día y noche" title="Día / noche"><svg id="dnSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg id="dnMoon" viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1Z"/></svg></button>
+  <button id="daynight" type="button" aria-label="Cambiar el estilo del mapa" title="Mapa / satélite / noche"><svg id="dnMap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg><svg id="dnSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg id="dnMoon" viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1Z"/></svg></button>
 </div>
 <div id="pinbar" class="glass"><span id="pintxt">Toca el mapa donde está la ciudad</span><button id="pincancel" type="button">Cancelar</button></div>
 <div id="toast" class="glass" role="status"><span id="toastTxt"></span><button id="undo" type="button">Deshacer</button></div>
@@ -194,10 +204,10 @@ code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--fill
 <section id="sheet" aria-label="WhereNow?">
   <div class="handle" id="handle">
     <div class="grab"></div>
-    <div class="head"><h1>WhereNow?</h1><span id="sync">Cargando…</span></div>
+    <div class="head"><div><h1>WhereNow?</h1><span id="sync">Cargando…</span></div><button id="openSet" class="gear" type="button" aria-label="Ajustes: sincronización, copia y widget"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button></div>
     <div class="searchrow">
       <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg>
-        <input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Añadir ciudad" aria-label="Buscar ciudad">
+        <input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Añade una ciudad donde hayas estado" aria-label="Buscar ciudad">
         <button id="qx" type="button" aria-label="Borrar búsqueda">×</button></label>
       <button id="qcancel" type="button">Cancelar</button>
     </div>
@@ -222,7 +232,13 @@ code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--fill
       <h2 class="sec" id="listTitle">Donde he estado</h2>
       <div id="list"></div>
 
-      <h2 class="sec">Sincronización</h2>
+    </div>
+  </div>
+</section>
+<section id="settings" aria-label="Ajustes" hidden>
+  <div class="sethead"><h2>Ajustes</h2><button id="closeSet" type="button">Listo</button></div>
+  <div class="setbody">
+      <h2 class="sec" style="margin-top:6px">Sincronización</h2>
       <div class="card" id="syncOff">
         <div class="row" style="display:block;padding:14px 16px;color:var(--label2);font-size:15px">
           Tus ciudades se guardan en un <b style="color:var(--label)">Gist secreto</b> de tu cuenta de GitHub. Así el widget se actualiza solo y la app tiene los mismos datos en el iPhone y en el ordenador.
@@ -265,7 +281,6 @@ code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--fill
 
       <h2 class="sec">Créditos</h2>
       <div class="foot" id="credits">Datos de ciudades: <a href="https://www.geonames.org/" target="_blank" rel="noopener" style="color:inherit">GeoNames</a>, con licencia <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener" style="color:inherit">CC BY 4.0</a> (simplificados: solo ciudades de más de 15.000 habitantes). Fronteras: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener" style="color:inherit">Natural Earth</a> (dominio público) vía world-atlas. Mapa: © <a href="https://openfreemap.org" target="_blank" rel="noopener" style="color:inherit">OpenFreeMap</a>, © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener" style="color:inherit">OpenMapTiles</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">colaboradores de OpenStreetMap</a>. Imágenes de la Tierra: NASA EOSDIS GIBS.</div>
-    </div>
   </div>
 </section>
 <textarea id="code" readonly>// WhereNow? — widget para Scriptable
@@ -801,19 +816,24 @@ const clean = (arr) => arr.filter((c) => c && typeof c.n === "string" && /^[A-Z]
 const SAT = null; // null o {url, tileSize}
 const GIBS = (l) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${l}/default/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg`;
 const PAL = {
+  clean: {sea:"#d6ecf9", land:"#ffffff", vis:"#3aa6e8", visA:.5, visLine:"#ffffff", border:"rgba(11,34,54,.16)", veil:0, green:"#f3f8f3", nasa:null,
+          sky:"#cfe9f8", horizon:"#f2f9fe", space:"#eef6fb", label:"#2b4256", halo:"rgba(255,255,255,.92)"},
   light: {sea:"#0b2a4a", land:"#3d5a3a", vis:"#7cc8f2", visA:.38, visLine:"#bfe7ff", border:"rgba(255,255,255,.28)", veil:.08, green:"#2f4d2c", nasa:"BlueMarble_NextGeneration",
-          sky:"#8fc4ec", horizon:"#e6f3ff", space:"#e9eef3"},
+          sky:"#8fc4ec", horizon:"#e6f3ff", space:"#e9eef3", label:"#ffffff", halo:"rgba(0,0,0,.55)"},
   dark:  {sea:"#05070d", land:"#141821", vis:"#5cc0f5", visA:.32, visLine:"#bfe7ff", border:"rgba(255,255,255,.2)", veil:.03, green:"#10141b", nasa:"VIIRS_CityLights_2012",
-          sky:"#0b1520", horizon:"#1d2a38", space:"#000000"},
+          sky:"#0b1520", horizon:"#1d2a38", space:"#000000", label:"#ffffff", halo:"rgba(0,0,0,.55)"},
 };
 /* día o noche en el mapa: por defecto sigue al sistema; el botón ☀︎/☾ lo fija y se recuerda */
-let mapMode = LS("mm-mapmode"); // "day", "night" o null (automático)
+let mapMode = LS("mm-mapmode"); // "clean" (mapa), "day" (satélite), "night" o null (automático: mapa de día, noche con el sistema oscuro)
 const isNight = () => mapMode ? mapMode === "night" : darkQ.matches;
-let P = isNight() ? PAL.dark : PAL.light;
+const isClean = () => mapMode ? mapMode === "clean" : !darkQ.matches;
+const pal = () => isNight() ? PAL.dark : isClean() ? PAL.clean : PAL.light;
+let P = pal();
+document.body.style.background = P.space;
 let features = [], usingTiles = true, mapReady = false, globe = true;
 const NAME = ["coalesce", ["get", "name:es"], ["get", "name:latin"], ["get", "name"]];
 const CLASS = (...c) => ["match", ["get", "class"], c, true, false];
-const LABEL = {"text-color": "#ffffff", "text-halo-color": "rgba(0,0,0,.55)", "text-halo-width": 1.2, "text-halo-blur": .6};
+const LABEL = {"text-color": P.label, "text-halo-color": P.halo, "text-halo-width": 1.2, "text-halo-blur": .6};
 const SKY = () => ({"sky-color": P.sky, "horizon-color": P.horizon, "fog-color": P.horizon, "sky-horizon-blend": .6, "horizon-fog-blend": .5, "fog-ground-blend": .4,
   "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, .9, 4, .6, 7, 0]});
 // la NASA llega hasta z8; luego se funde con la foto detallada o con el mapa de OpenStreetMap
@@ -843,7 +863,7 @@ function buildStyle() {
         {id: "hz-green", type: "fill", source: "omt", "source-layer": "landcover", minzoom: 6, filter: CLASS("wood", "forest", "grass", "farmland"), paint: {"fill-color": P.green, "fill-opacity": .6}},
         {id: "hz-water", type: "fill", source: "omt", "source-layer": "water", minzoom: 6, paint: {"fill-color": P.sea}},
       ]),
-      {id: "nasa-day", type: "raster", source: "nasaDay", maxzoom: 9, layout: {visibility: isNight() ? "none" : "visible"}, paint: {"raster-opacity": NASA_OP, "raster-fade-duration": 250}},
+      {id: "nasa-day", type: "raster", source: "nasaDay", maxzoom: 9, layout: {visibility: P === PAL.light ? "visible" : "none"}, paint: {"raster-opacity": NASA_OP, "raster-fade-duration": 250}},
       {id: "nasa-night", type: "raster", source: "nasaNight", maxzoom: 9, layout: {visibility: isNight() ? "visible" : "none"}, paint: {"raster-opacity": NASA_OP, "raster-fade-duration": 250}},
       // velo claro, como en el widget
       {id: "veil", type: "background", paint: {"background-color": "#ffffff", "background-opacity": P.veil}},
@@ -854,7 +874,7 @@ function buildStyle() {
       {id: "border", type: "line", source: "omt", "source-layer": "boundary", filter: ["all", ["==", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1]], layout: {"line-join": "round"},
        paint: {"line-color": P.border, "line-width": ["interpolate", ["linear"], ["zoom"], 1, .5, 5, .9, 10, 1.4], "line-dasharray": ["case", ["==", ["get", "disputed"], 1], ["literal", [2, 2]], ["literal", [1, 0]]]}},
       {id: "road", type: "line", source: "omt", "source-layer": "transportation", minzoom: 10, filter: CLASS("motorway", "trunk", "primary"), layout: {"line-cap": "round", "line-join": "round"},
-       paint: {"line-color": "#ffffff", "line-opacity": .35, "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 10, .5, 18, 6]}},
+       paint: {"line-color": P === PAL.clean ? "#c9d6e0" : "#ffffff", "line-opacity": .35, "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 10, .5, 18, 6]}},
       {id: "town", type: "symbol", source: "omt", "source-layer": "place", minzoom: 9, filter: CLASS("town", "village"),
        layout: {"text-field": NAME, "text-font": ["Noto Sans Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 9, 11, 14, 14], "text-max-width": 8}, paint: {...LABEL, "text-opacity": .85}},
       {id: "city", type: "symbol", source: "omt", "source-layer": "place", minzoom: 5, filter: ["all", CLASS("city"), ["<=", ["coalesce", ["get", "rank"], 99], ["step", ["zoom"], 4, 6, 6, 9, 99]]],
@@ -863,9 +883,9 @@ function buildStyle() {
       {id: "country", type: "symbol", source: "omt", "source-layer": "place", minzoom: 2.5, maxzoom: 7, filter: ["all", CLASS("country"), ["<=", ["coalesce", ["get", "rank"], 9], ["step", ["zoom"], 2, 3, 3, 5, 4]]],
        layout: {"text-field": NAME, "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 2, 10, 4, 12, 7, 15], "text-max-width": 7, "text-letter-spacing": .04, "text-transform": "uppercase"},
        paint: {...LABEL, "text-opacity": .8}},
-      // mis ciudades: chinchetas 📍 pequeñas clavadas en la ciudad y ⭐ en las maravillas
-      {id: "dots", type: "symbol", source: "pins", filter: ["==", ["get", "w"], 0],
-       layout: {"icon-image": "pin", "icon-anchor": "bottom", "icon-size": ["interpolate", ["linear"], ["zoom"], 1, .42, 6, .55, 12, .8], "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["-", 0, ["get", "la"]]}},
+      // mis ciudades: puntos rojos pequeños con borde blanco y ⭐ en las maravillas
+      {id: "dots", type: "circle", source: "pins", filter: ["==", ["get", "w"], 0],
+       paint: {"circle-color": "#ff3b30", "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 3.2, 6, 4.5, 12, 6.5], "circle-stroke-color": "#ffffff", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 1, 1.2, 8, 2], "circle-pitch-alignment": "map"}},
       {id: "stars", type: "symbol", source: "pins", filter: [">", ["get", "w"], 0],
        layout: {"icon-image": "star", "icon-size": ["interpolate", ["linear"], ["zoom"], 1, .42, 6, .55, 12, .8], "icon-allow-overlap": true, "icon-ignore-placement": true}},
     ],
@@ -873,11 +893,13 @@ function buildStyle() {
 }
 /* cambia claro/oscuro sin recargar el estilo */
 function applyPalette() {
-  P = isNight() ? PAL.dark : PAL.light;
+  P = pal();
   const set = (id, prop, v) => { try { map.setPaintProperty(id, prop, v); } catch (e) {} };
   const vis = (id, on) => { try { map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); } catch (e) {} };
   set("bg", "background-color", bgColor()); set("fallback-land", "fill-color", P.land);
-  vis("nasa-day", !isNight()); vis("nasa-night", isNight());
+  vis("nasa-day", P === PAL.light); vis("nasa-night", P === PAL.dark);
+  for (const id of ["town", "city", "country"]) { set(id, "text-color", P.label); set(id, "text-halo-color", P.halo); }
+  document.body.style.background = P.space;
   set("photo", "raster-brightness-max", isNight() ? .7 : 1);
   dnIcon();
   set("hz-land", "background-color", P.land); set("hz-green", "fill-color", P.green); set("hz-water", "fill-color", P.sea);
@@ -928,8 +950,12 @@ map.on("error", (e) => {
 });
 darkQ.addEventListener("change", () => { if (mapReady) applyPalette(); else dnIcon(); });
 /* el icono muestra a qué se cambia al tocarlo: ☾ de día, ☀︎ de noche */
-function dnIcon() { const n = isNight(); $("dnSun").style.display = n ? "" : "none"; $("dnMoon").style.display = n ? "none" : ""; $("daynight").setAttribute("aria-label", n ? "Poner el mapa de día" : "Poner el mapa de noche"); }
-$("daynight").onclick = () => { mapMode = isNight() ? "day" : "night"; LS("mm-mapmode", mapMode); if (mapReady) applyPalette(); else dnIcon(); };
+/* el icono muestra el estilo actual: 🗺 mapa, ☀︎ satélite, ☾ noche */
+const MODES = {clean: "Mapa", day: "Satélite", night: "Noche"};
+const curMode = () => isNight() ? "night" : isClean() ? "clean" : "day";
+function dnIcon() { const m = curMode(); $("dnMap").style.display = m === "clean" ? "" : "none"; $("dnSun").style.display = m === "day" ? "" : "none"; $("dnMoon").style.display = m === "night" ? "" : "none";
+  $("daynight").setAttribute("aria-label", `Estilo del mapa: ${MODES[m]}. Tocar para cambiar`); }
+$("daynight").onclick = () => { mapMode = {clean: "day", day: "night", night: "clean"}[curMode()]; LS("mm-mapmode", mapMode); if (mapReady) applyPalette(); else dnIcon(); toast(`Estilo: ${MODES[mapMode]}`); };
 dnIcon();
 
 function setCountries() {
@@ -1114,6 +1140,10 @@ $("list").addEventListener("click", (e) => {
 });
 $("list").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.go) flyToCity(cities[+e.target.dataset.go]); });
 let tt;
+/* Ajustes: sincronización, copia, widget y créditos, fuera de la hoja principal */
+$("openSet").onclick = () => { $("settings").hidden = false; requestAnimationFrame(() => $("settings").classList.add("on")); };
+$("closeSet").onclick = () => { $("settings").classList.remove("on"); setTimeout(() => ($("settings").hidden = true), 350); };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("settings").hidden) $("closeSet").click(); });
 function toast(msg, undo) {
   $("toastTxt").textContent = msg; $("undo").style.display = undo ? "" : "none";
   $("undo").onclick = () => { undo(); $("toast").classList.remove("on"); };
