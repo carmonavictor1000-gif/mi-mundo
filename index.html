@@ -157,7 +157,7 @@ ul{list-style:none;margin:0;padding:0}
 .sug .t small{display:block;color:var(--label2);font-size:14px}
 .sug .done{color:var(--accent);font-size:14px;font-weight:600}
 
-.steps{counter-reset:s}
+.steps{counter-reset:s;list-style:none;margin:0;padding:0}
 .steps li{counter-increment:s;padding:12px 16px 12px 54px;position:relative;font-size:15px;color:var(--label2)}
 .steps li b{color:var(--label);font-weight:600}
 .steps li::after{content:counter(s);position:absolute;left:16px;top:12px;width:26px;height:26px;border-radius:50%;background:var(--vis);color:#fff;font-weight:800;font-size:14px;display:grid;place-items:center}
@@ -207,7 +207,7 @@ code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--fill
     <div class="head"><div><h1>WhereNow?</h1><span id="sync">Cargando…</span></div><button id="openSet" class="gear" type="button" aria-label="Ajustes: sincronización, copia y widget"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button></div>
     <div class="searchrow">
       <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg>
-        <input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Añade una ciudad donde hayas estado" aria-label="Buscar ciudad">
+        <input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Añade una ciudad" aria-label="Buscar ciudad">
         <button id="qx" type="button" aria-label="Borrar búsqueda">×</button></label>
       <button id="qcancel" type="button">Cancelar</button>
     </div>
@@ -1118,7 +1118,7 @@ function render() {
     $("list").innerHTML = Object.keys(groups).sort((a, b) => groups[b].length - groups[a].length || cname(a).localeCompare(cname(b), "es")).map((cc) =>
       `<div class="cg"><div class="cgh"><b>${flag(cc)} ${esc(cname(cc))}${cc in TERR ? `<em>${TERR[cc] ? "territorio de " + esc(cname(TERR[cc])) : "territorio en disputa"}</em>` : ""}</b><span>${groups[cc].length} ${groups[cc].length === 1 ? "ciudad" : "ciudades"}</span></div><ul class="card">${
         groups[cc].sort((a, b) => a[0].n.localeCompare(b[0].n, "es")).map(([c, i]) =>
-          `<li><div class="row tap" data-go="${i}" role="button" tabindex="0">${wonderOf(c) ? '<span style="font-size:13px">⭐</span>' : '<span style="font-size:13px">📍</span>'}<span class="t">${esc(c.n)}</span><button class="del" type="button" data-i="${i}" aria-label="Quitar ${esc(c.n)}"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm4.2 12.8-1.4 1.4L12 13.4l-2.8 2.8-1.4-1.4 2.8-2.8-2.8-2.8 1.4-1.4 2.8 2.8 2.8-2.8 1.4 1.4-2.8 2.8 2.8 2.8Z"/></svg></button></div></li>`).join("")
+          `<li><div class="row tap" data-go="${i}" role="button" tabindex="0">${wonderOf(c) ? '<span style="font-size:13px">⭐</span>' : '<span class="dotmini"></span>'}<span class="t">${esc(c.n)}</span><button class="del" type="button" data-i="${i}" aria-label="Quitar ${esc(c.n)}"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm4.2 12.8-1.4 1.4L12 13.4l-2.8 2.8-1.4-1.4 2.8-2.8-2.8-2.8 1.4-1.4 2.8 2.8 2.8-2.8 1.4 1.4-2.8 2.8 2.8 2.8Z"/></svg></button></div></li>`).join("")
       }</ul></div>`).join("");
   }
   paint();
